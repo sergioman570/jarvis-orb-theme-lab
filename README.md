@@ -1,0 +1,121 @@
+# JARVIS ORB THEME LAB
+
+A curation surface for the **ORB** — the reactor core at the centre of JARVIS. Compose orb variants from parts, score them against the five motion states, flip the whole lab between NORMAL and EVIL lighting, star your favourites, and export a machine-readable theme pack that the production system can import.
+
+This is a design instrument, not the production orb. Nothing is fetched; everything is generated locally. No accounts, keys or credentials.
+
+## Open it
+
+No build step, no dependencies, no server required.
+
+```bash
+# option 1 — just open the file
+open index.html
+
+# option 2 — serve it (recommended, so downloads behave normally)
+python3 -m http.server 8080
+# then visit http://localhost:8080
+```
+
+## What is in here
+
+| File | What it does |
+| --- | --- |
+| `index.html` | The four screens: Lab, Library, Compare, Export |
+| `styles.css` | The locked kit (navy + cyan) and the EVIL restyle, driven by animatable CSS custom properties |
+| `src/palette.js` | The only place colour is defined, per mode |
+| `src/scene.js` | Background scenes: grid / hex / stars / plain, painted once per change |
+| `src/config.js` | The variant parameter contract, defaults, strict validation, and the house presets |
+| `src/orb.js` | The renderer: segmented rings, reactor core, all five motion states, one shared rAF loop |
+| `src/library.js` | Saved variants and stars, persisted in `localStorage` |
+| `src/compare.js` | Two live orbs side by side, state-synced |
+| `src/export.js` | Theme pack serialisation, PNG stills, and import validation |
+| `src/app.js` | Wiring: every control lands on the live orb immediately |
+
+## The five motion states
+
+Locked. Every variant must read correctly in all five, in both modes.
+
+- **Idle** — slow breathing pulse
+- **Listening** — the ring brightens, a fine ripple travels outward
+- **Thinking** — arcs chase one another, an orbiting node
+- **Speaking** — the core pulses as if with a voice
+- **Working** — a steady spin with a progress arc on the outer rail
+
+## The theme-pack format
+
+Exported as `jarvis-orb-theme-pack.json`. Every starred variant is included; if nothing is starred the file falls back to the full library, and the `_about` header records which happened.
+
+```json
+{
+  "_about": {
+    "what": "JARVIS ORB THEME PACK",
+    "format": "jarvis-orb-theme-pack",
+    "formatVersion": 1,
+    "exportedAt": "2026-01-01T00:00:00.000Z",
+    "source": "starred favourites only",
+    "selection": "starred favourites only — Sam's picks",
+    "fieldGuide": { "core.brightness": "number 0.15–0.85 · HARD CEILING 0.85 of full white" },
+    "states": ["idle", "listening", "thinking", "speaking", "working"]
+  },
+  "count": 1,
+  "variants": [
+    {
+      "name": "House Default",
+      "mode": "normal",
+      "rings": {
+        "count": 3,
+        "segments": 48,
+        "pattern": "broken",
+        "speed": 1,
+        "direction": 1,
+        "perRing": [
+          { "speed": 1, "direction": 1 },
+          { "speed": 0.72, "direction": -1 },
+          { "speed": 1.45, "direction": 1 }
+        ]
+      },
+      "core": { "style": "reactor", "size": 0.45, "brightness": 0.72 },
+      "glow": { "radius": 1, "intensity": 0.85, "edge": 0.7 },
+      "scene": { "type": "grid", "density": 0.55 },
+      "motion": { "character": "standard", "reduced": false }
+    }
+  ]
+}
+```
+
+| Field | Values |
+| --- | --- |
+| `mode` | `normal` (cyan on navy) · `evil` (red on black) |
+| `rings.count` | integer 1–4 |
+| `rings.segments` | integer 6–96 |
+| `rings.pattern` | `full` · `broken` · `tickscale` · `double` |
+| `rings.speed` | number 0.2–3 |
+| `rings.direction` | `1` clockwise · `-1` counter-clockwise |
+| `rings.perRing` | array (length ≥ `rings.count`) of `{ speed, direction }`, index 0 outermost |
+| `core.style` | `solid` · `reactor` · `pulsing` · `point` |
+| `core.size` | number 0.15–1 |
+| `core.brightness` | number 0.15–0.85 — **hard ceiling, never above 85% of full white** |
+| `glow.radius` | number 0.3–2 |
+| `glow.intensity` | number 0–1 |
+| `glow.edge` | number 0–1 |
+| `scene.type` | `grid` · `hex` · `stars` · `plain` |
+| `scene.density` | number 0–1 |
+| `motion.character` | `calm` · `standard` · `alive` |
+| `motion.reduced` | boolean |
+
+`rings.perRing` is an addition to the base shape: it is the only way to express per-ring rotation, which the brief's "rotation speed + direction per ring" requires. Everything else matches the specified shape exactly.
+
+Import validates every field against these ranges. A malformed file is rejected whole, with every problem listed — never a silent half-load.
+
+## Keyboard
+
+| Key | Action |
+| --- | --- |
+| `1`–`5` | Idle · Listening · Thinking · Speaking · Working |
+| `E` | Flip to EVIL |
+| `N` | Flip to NORMAL |
+
+## Storage
+
+Saved variants and stars live in `localStorage` under `jarvis.orb.theme.lab.v1`; edits to the house presets under `jarvis.orb.theme.lab.presets.v1`. Clearing site data resets the lab. House presets can always be restored from the Library screen.

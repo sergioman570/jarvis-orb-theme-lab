@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en" data-mode="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>JARVIS ORB THEME LAB</title>
+<meta name="description" content="A curation surface for the JARVIS orb — compose reactor variants, score them against the five motion states, and export a theme pack.">
+<link rel="stylesheet" href="styles.css">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
+<body>
+
+<div class="sweep" id="sweep" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"><canvas id="brandOrb" width="72" height="72"></canvas></span>
+    <div class="brand-text">
+      <h1>JARVIS ORB THEME LAB</h1>
+      <p>Reactor core curation surface<span class="dot">·</span><span id="brandSub">NORMAL LIGHT</span></p>
+    </div>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Screens">
+    <button class="tab is-active" data-view="lab" role="tab" aria-selected="true">Lab</button>
+    <button class="tab" data-view="library" role="tab" aria-selected="false">Library<i class="tab-count" id="libCount">0</i></button>
+    <button class="tab" data-view="compare" role="tab" aria-selected="false">Compare</button>
+    <button class="tab" data-view="export" role="tab" aria-selected="false">Export</button>
+  </nav>
+
+  <button class="mode-switch" id="modeSwitch" aria-pressed="false" title="Flip the whole lab between NORMAL and EVIL lighting">
+    <span class="mode-track" aria-hidden="true"><span class="mode-knob"></span></span>
+    <span class="mode-label" id="modeLabel">NORMAL</span>
+  </button>
+</header>
+
+<main>
+
+  <!-- ══════════════════════════ 1 · THE STAGE + 2 · PARTS BENCH ══════════════════════════ -->
+  <section class="view is-active" id="view-lab" role="tabpanel" aria-label="Lab">
+
+    <div class="lab-grid">
+      <div class="stage-col">
+
+        <div class="stage-row">
+          <div class="stage" id="stage">
+            <div class="stage-bg" id="stageBg" aria-hidden="true"></div>
+            <div class="stage-vignette" aria-hidden="true"></div>
+            <canvas class="orb-canvas" id="mainOrb" aria-label="Live orb preview"></canvas>
+
+            <div class="stage-top">
+              <div class="stage-id">
+                <span class="tag tag-mode" id="stageModeTag">NORMAL</span>
+                <span class="stage-name" id="stageName">House Default</span>
+              </div>
+              <div class="scene-pills" id="stageScenePills" role="group" aria-label="Background scene">
+                <button data-scene="grid" class="is-active">Grid</button>
+                <button data-scene="hex">Hex</button>
+                <button data-scene="stars">Stars</button>
+                <button data-scene="plain">Plain</button>
+              </div>
+            </div>
+
+            <div class="stage-bottom">
+              <div class="state-bar" role="group" aria-label="Motion state">
+                <div class="state-seg" id="stateSeg">
+                  <button data-state="idle" class="is-active"><i></i>Idle</button>
+                  <button data-state="listening"><i></i>Listening</button>
+                  <button data-state="thinking"><i></i>Thinking</button>
+                  <button data-state="speaking"><i></i>Speaking</button>
+                  <button data-state="working"><i></i>Working</button>
+                </div>
+                <button class="auto-btn" id="autoBtn" aria-pressed="false"><span class="auto-dot"></span>AUTO CYCLE</button>
+              </div>
+              <p class="state-copy" id="stateCopy">Slow breathing pulse. The reactor at rest.</p>
+            </div>
+          </div>
+
+          <div class="phone-col">
+            <div class="phone-shell">
+              <div class="phone-notch" aria-hidden="true"></div>
+              <div class="phone" id="phoneWrap">
+                <div class="phone-bg" id="phoneBg" aria-hidden="true"></div>
+                <canvas class="orb-canvas" id="phoneOrb" aria-label="Phone-size preview"></canvas>
+                <div class="phone-status" aria-hidden="true"><span>JARVIS</span><span class="sig">▮▮▮</span></div>
+                <div class="phone-caption">
+                  <span id="phoneStateName">Idle</span>
+                  <i class="live-dot"></i>
+                </div>
+              </div>
+            </div>
+            <p class="phone-label">PHONE PREVIEW · 390 × 844</p>
+          </div>
+        </div>
+
+        <div class="stage-foot">
+          <div class="hint">
+            <span class="hint-key">LIVE</span>
+            Every control below lands instantly — there is no apply step.
+          </div>
+          <div class="quick-actions">
+            <div class="save-inline">
+              <input id="quickName" type="text" maxlength="42" placeholder="Variant 01" aria-label="New variant name">
+              <button class="btn btn-accent" id="quickSave">SAVE VARIANT</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─── PARTS BENCH ─── -->
+      <aside class="bench" aria-label="Parts bench">
+        <div class="bench-head">
+          <h2>Parts bench</h2>
+          <button class="btn btn-ghost btn-sm" id="resetBtn" title="Restore the locked kit look">RESET TO HOUSE DEFAULT</button>
+        </div>
+
+        <div class="bench-scroll">
+
+          <section class="group">
+            <button class="group-head" aria-expanded="true"><span>Rings</span><span class="group-chev">−</span></button>
+            <div class="group-body">
+              <div class="field">
+                <label class="flabel">Ring count <span class="fnote">1–4</span></label>
+                <div class="seg seg-4" data-bind="rings.count" data-kind="int">
+                  <button data-val="1">1</button><button data-val="2">2</button><button data-val="3">3</button><button data-val="4">4</button>
+                </div>
+              </div>
+              <div class="field">
+                <label class="flabel" for="segments">Segments per ring <span class="val" data-val="rings.segments">48</span></label>
+                <input id="segments" type="range" data-bind="rings.segments" data-kind="int" min="6" max="96" step="1">
+              </div>
+              <div class="field">
+                <label class="flabel" for="pattern">Arc pattern</label>
+                <select id="pattern" class="sel" data-bind="rings.pattern">
+                  <option value="full">Full — closed circles</option>
+                  <option value="broken">Broken — gapped arcs</option>
+                  <option value="tickscale">Tick scale — fine gauge marks</option>
+                  <option value="double">Double — twin offset lines</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="flabel" for="spin">Spin rate <span class="val" data-val="rings.speed">1.00×</span></label>
+                <input id="spin" type="range" data-bind="rings.speed" min="0.2" max="3" step="0.05">
+              </div>
+              <div class="field">
+                <label class="flabel">Per-ring motion <span class="fnote">speed · direction</span></label>
+                <div class="ring-rows" id="ringRows"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="group">
+            <button class="group-head" aria-expanded="true"><span>Core</span><span class="group-chev">−</span></button>
+            <div class="group-body">
+              <div class="field">
+                <label class="flabel">Core style</label>
+                <div class="seg seg-2" data-bind="core.style">
+                  <button data-val="solid">Solid glow</button>
+                  <button data-val="reactor">Reactor</button>
+                  <button data-val="pulsing">Pulsing</button>
+                  <button data-val="point">Bright point</button>
+                </div>
+              </div>
+              <div class="field">
+                <label class="flabel" for="coreSize">Core size <span class="val" data-val="core.size">45%</span></label>
+                <input id="coreSize" type="range" data-bind="core.size" min="0.15" max="1" step="0.01">
+              </div>
+              <div class="field">
+                <label class="flabel" for="coreBright">Core brightness <span class="val" data-val="core.brightness">72%</span></label>
+                <input id="coreBright" type="range" data-bind="core.brightness" min="0.15" max="0.85" step="0.01">
+                <p class="fhelp"><span class="lock">CEILING</span> Hard-capped at 85% of full white. The slider cannot go past it.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="group">
+            <button class="group-head" aria-expanded="true"><span>Glow &amp; light</span><span class="group-chev">−</span></button>
+            <div class="group-body">
+              <div class="field">
+                <label class="flabel" for="glowR">Glow radius <span class="val" data-val="glow.radius">1.00×</span></label>
+                <input id="glowR" type="range" data-bind="glow.radius" min="0.3" max="2" step="0.05">
+              </div>
+              <div class="field">
+                <label class="flabel" for="glowI">Glow intensity <span class="val" data-val="glow.intensity">85%</span></label>
+                <input id="glowI" type="range" data-bind="glow.intensity" min="0" max="1" step="0.01">
+              </div>
+              <div class="field">
+                <label class="flabel" for="edge">Lit-edge strength <span class="val" data-val="glow.edge">70%</span></label>
+                <input id="edge" type="range" data-bind="glow.edge" min="0" max="1" step="0.01">
+              </div>
+            </div>
+          </section>
+
+          <section class="group">
+            <button class="group-head" aria-expanded="true"><span>Scene</span><span class="group-chev">−</span></button>
+            <div class="group-body">
+              <div class="field">
+                <label class="flabel">Background</label>
+                <div class="seg seg-2" data-bind="scene.type">
+                  <button data-val="grid">Grid</button>
+                  <button data-val="hex">Hex</button>
+                  <button data-val="stars">Stars</button>
+                  <button data-val="plain">Plain navy</button>
+                </div>
+              </div>
+              <div class="field">
+                <label class="flabel" for="density">Scene density <span class="val" data-val="scene.density">55%</span></label>
+                <input id="density" type="range" data-bind="scene.density" min="0" max="1" step="0.01">
+              </div>
+            </div>
+          </section>
+
+          <section class="group">
+            <button class="group-head" aria-expanded="true"><span>Motion character</span><span class="group-chev">−</span></button>
+            <div class="group-body">
+              <div class="field">
+                <label class="flabel">Energy</label>
+                <div class="seg seg-3" data-bind="motion.character">
+                  <button data-val="calm">Calm</button>
+                  <button data-val="standard">Standard</button>
+                  <button data-val="alive">Alive</button>
+                </div>
+              </div>
+              <div class="field">
+                <label class="switch-row"><span class="flabel">Reduced motion</span>
+                  <span class="switch" id="reducedSwitch" role="switch" aria-checked="false" tabindex="0" data-bind="motion.reduced"><i></i></span>
+                </label>
+                <p class="fhelp">Strips the theatre. Every state stays readable as a near-still pose.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="group">
+            <button class="group-head" aria-expanded="true"><span>Mode</span><span class="group-chev">−</span></button>
+            <div class="group-body">
+              <div class="field">
+                <label class="flabel">Lighting</label>
+                <div class="seg seg-2 mode-seg" data-bind="mode">
+                  <button data-val="normal">Normal</button>
+                  <button data-val="evil">Evil</button>
+                </div>
+                <p class="fhelp">The flip restyles the entire lab at once. Evil is black and red with no cyan left anywhere.</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="group group-save">
+            <div class="field">
+              <label class="flabel" for="benchName">Save this composition</label>
+              <input id="benchName" class="txt" type="text" maxlength="42" placeholder="Variant 01" aria-label="Variant name">
+              <button class="btn btn-accent btn-block" id="benchSave">SAVE VARIANT</button>
+              <p class="fhelp">Stars and saved variants survive reloads in this browser.</p>
+            </div>
+          </section>
+
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════ 3 · VARIANT LIBRARY ══════════════════════════ -->
+  <section class="view" id="view-library" role="tabpanel" aria-label="Variant library">
+    <div class="screen-head">
+      <div>
+        <h2>Variant library</h2>
+        <p class="sub" id="libSub">House presets and everything you have saved.</p>
+      </div>
+      <div class="head-actions">
+        <input id="libName" class="txt" type="text" maxlength="42" placeholder="Variant 01" aria-label="New variant name">
+        <button class="btn btn-accent" id="libSave">SAVE CURRENT</button>
+        <button class="btn btn-ghost" id="restorePresets">RESTORE HOUSE PRESETS</button>
+        <button class="btn btn-ghost" id="clearAll" title="Delete every saved variant, keep presets">CLEAR SAVED</button>
+      </div>
+    </div>
+
+    <div class="lib-toolbar">
+      <div class="filters" role="group" aria-label="Filter">
+        <button class="chip is-active" data-filter="all">All <i id="cAll">0</i></button>
+        <button class="chip" data-filter="starred">Starred <i id="cStar">0</i></button>
+        <button class="chip" data-filter="normal">Normal <i id="cNormal">0</i></button>
+        <button class="chip" data-filter="evil">Evil <i id="cEvil">0</i></button>
+      </div>
+      <p class="lib-hint" id="libHint"></p>
+    </div>
+
+    <div class="lib-grid" id="libGrid"></div>
+
+    <div class="empty" id="libEmpty" hidden>
+      <div class="empty-orb" aria-hidden="true"><span></span></div>
+      <h3>Nothing saved yet</h3>
+      <p>Compose the orb on the <strong>Lab</strong> screen, then hit <strong>Save variant</strong>. Your compositions live here as live miniatures — every one you star goes into the export pack.</p>
+      <button class="btn btn-accent" id="emptyGoLab">OPEN THE LAB</button>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════ 4 · COMPARE ══════════════════════════ -->
+  <section class="view" id="view-compare" role="tabpanel" aria-label="Compare">
+    <div class="screen-head">
+      <div>
+        <h2>Compare</h2>
+        <p class="sub">Two variants, both live, under the same state and scene. Make the call.</p>
+      </div>
+      <div class="head-actions">
+        <label class="switch-row tight"><span class="flabel">State sync</span>
+          <span class="switch is-on" id="syncSwitch" role="switch" aria-checked="true" tabindex="0"><i></i></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="compare-controls">
+      <div class="cmp-ctl">
+        <span class="flabel">Motion state</span>
+        <div class="seg seg-5 state-seg-sm" id="cmpStateSeg" role="group" aria-label="Compare motion state">
+          <button data-state="idle" class="is-active">Idle</button>
+          <button data-state="listening">Listening</button>
+          <button data-state="thinking">Thinking</button>
+          <button data-state="speaking">Speaking</button>
+          <button data-state="working">Working</button>
+        </div>
+      </div>
+      <div class="cmp-ctl">
+        <span class="flabel">Scene (shared)</span>
+        <div class="seg seg-5" id="cmpSceneSeg" role="group" aria-label="Compare scene">
+          <button data-scene="grid" class="is-active">Grid</button>
+          <button data-scene="hex">Hex</button>
+          <button data-scene="stars">Stars</button>
+          <button data-scene="plain">Plain</button>
+          <button data-scene="own">Each variant's own</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="compare-grid">
+      <div class="cmp-slot" data-slot="a">
+        <div class="cmp-head">
+          <select class="sel cmp-select" id="cmpSelA" aria-label="Left variant"></select>
+          <div class="cmp-actions">
+            <button class="star-btn" data-star="a" aria-label="Star left variant" aria-pressed="false">★</button>
+            <button class="btn btn-ghost btn-sm" data-load="a">OPEN IN LAB</button>
+          </div>
+        </div>
+        <div class="cmp-stage" id="cmpStageA">
+          <div class="stage-bg" id="cmpBgA"></div>
+          <canvas class="orb-canvas" id="cmpOrbA"></canvas>
+          <span class="tag tag-mode cmp-tag" id="cmpTagA">NORMAL</span>
+        </div>
+        <div class="cmp-meta" id="cmpMetaA"></div>
+      </div>
+
+      <div class="cmp-vs" aria-hidden="true"><span>VS</span></div>
+
+      <div class="cmp-slot" data-slot="b">
+        <div class="cmp-head">
+          <select class="sel cmp-select" id="cmpSelB" aria-label="Right variant"></select>
+          <div class="cmp-actions">
+            <button class="star-btn" data-star="b" aria-label="Star right variant" aria-pressed="false">★</button>
+            <button class="btn btn-ghost btn-sm" data-load="b">OPEN IN LAB</button>
+          </div>
+        </div>
+        <div class="cmp-stage" id="cmpStageB">
+          <div class="stage-bg" id="cmpBgB"></div>
+          <canvas class="orb-canvas" id="cmpOrbB"></canvas>
+          <span class="tag tag-mode cmp-tag" id="cmpTagB">NORMAL</span>
+        </div>
+        <div class="cmp-meta" id="cmpMetaB"></div>
+      </div>
+    </div>
+
+    <div class="cmp-verdict">
+      <p id="cmpVerdict">Pick two variants to begin. Both orbs are live — judge the motion, not the still.</p>
+      <div class="cmp-verdict-actions">
+        <button class="btn btn-ghost" id="cmpSwap">SWAP SIDES</button>
+        <button class="btn btn-accent" id="cmpStarBoth">STAR BOTH</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════ 5 · EXPORT ══════════════════════════ -->
+  <section class="view" id="view-export" role="tabpanel" aria-label="Export">
+    <div class="screen-head">
+      <div>
+        <h2>Export</h2>
+        <p class="sub" id="exportSub">The handover file. This is what JARVIS imports.</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-accent" id="dlPack">EXPORT THEME PACK (JSON)</button>
+        <button class="btn btn-ghost" id="dlStills">EXPORT STILLS (PNG)</button>
+      </div>
+    </div>
+
+    <div class="export-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Pack contents</h3>
+          <label class="switch-row tight"><span class="flabel" id="scopeLabel">Starred only</span>
+            <span class="switch" id="scopeSwitch" role="switch" aria-checked="false" tabindex="0"><i></i></span>
+          </label>
+        </div>
+        <p class="panel-note" id="scopeNote"></p>
+        <div class="export-list" id="exportList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3>Import a pack</h3></div>
+        <div class="drop" id="dropZone" tabindex="0" role="button" aria-label="Import a theme pack JSON">
+          <div class="drop-icon" aria-hidden="true">↓</div>
+          <p><strong>Drop a theme-pack JSON</strong><br>or click to choose a file</p>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        </div>
+        <div class="import-report" id="importReport" hidden></div>
+        <div class="panel-sep"></div>
+        <div class="panel-head"><h3>Format</h3></div>
+        <pre class="code" id="formatSample"></pre>
+        <p class="panel-note">Imports validate every field. A malformed file is rejected whole — never a silent half-load.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script src="src/palette.js"></script>
+<script src="src/scene.js"></script>
+<script src="src/config.js"></script>
+<script src="src/orb.js"></script>
+<script src="src/library.js"></script>
+<script src="src/compare.js"></script>
+<script src="src/export.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
