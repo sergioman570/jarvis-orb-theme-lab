@@ -865,7 +865,8 @@
         '<span class="mini-tag' + (v.mode === 'evil' ? ' on' : '') + '">' + (v.mode === 'evil' ? 'EVIL' : 'NORMAL') + '</span>' +
         (v.starred ? '<span class="mini-tag on">★</span>' : '') +
         '</span>' +
-        '<button class="clone" data-copy="' + i + '" title="Copy this variant as JSON">COPY</button>';
+        '<button class="clone" data-copy="' + i + '" title="Copy this variant as JSON">COPY</button>' +
+        '<button class="clone" data-still="' + i + '" title="Download this variant as a PNG still">PNG</button>';
       host.appendChild(row);
     });
 
@@ -948,9 +949,18 @@
   }
 
   /* ═══════════════ save ═══════════════ */
+  function refreshNameHints() {
+    var next = OrbLibrary.nextDefaultName(lib.all());
+    ['benchName', 'libName', 'quickName'].forEach(function (id) {
+      var inp = $(id);
+      if (inp) inp.placeholder = next;
+    });
+  }
+
   function saveCurrent(nameInput, starred) {
     var typed = (nameInput && nameInput.value || '').trim();
-    var base = typed || current.name || OrbLibrary.nextDefaultName(lib.all());
+    /* blank field = take the offered default name (Variant 01, Variant 02 …) */
+    var base = typed || OrbLibrary.nextDefaultName(lib.all());
     var unique = OrbLibrary.uniqueName(lib.all(), base);
     var v = lib.add(current, { starred: !!starred, state: state });
     lib.rename(v.id, unique);
@@ -960,6 +970,7 @@
     dirty = false;
     if (nameInput) nameInput.value = '';
     applyOrb();
+    refreshNameHints();
     renderLibrary();
     refreshExportList();
     if (cmp) { cmp.refreshSelects(); cmp.render(); }
@@ -1133,6 +1144,14 @@
     /* ── save & star ── */
     $('saveStarBtn').addEventListener('click', function () {
       saveCurrent($('benchName'), true);
+    });
+
+    /* ── phone-frame preview toggle ── */
+    $('phoneToggle').addEventListener('click', function () {
+      var col = document.querySelector('.phone-col');
+      var hidden = col.classList.toggle('is-hidden');
+      this.setAttribute('aria-pressed', hidden ? 'false' : 'true');
+      toast(hidden ? 'Phone preview hidden.' : 'Phone preview on — the same orb at phone size.');
     });
 
     /* ── undo ── */
@@ -1310,8 +1329,20 @@
       });
     });
 
-    /* ── export: copy one variant's JSON ── */
+    /* ── export: copy one variant's JSON, or take its still ── */
     $('exportList').addEventListener('click', function (e) {
+      var still = e.target.closest('[data-still]');
+      if (still) {
+        var listS = packSelection();
+        var vs = listS[parseInt(still.dataset.still, 10)];
+        if (!vs) return;
+        var px = parseInt($('stillSize').value, 10) || 1280;
+        Exporter.stills([vs], [vs.savedState || 'idle'], function (v, done, idx, failure) {
+          if (done) toast('"' + vs.name + '" exported as a ' + px + '×' + px + ' PNG (' + (vs.savedState || 'idle') + ' state).');
+          else if (failure) toast('Could not encode "' + vs.name + '" as PNG.', 'err');
+        }, px);
+        return;
+      }
       var b = e.target.closest('[data-copy]');
       if (!b) return;
       var sel = packSelection();
@@ -1570,6 +1601,12 @@
 
     wire();
 
+    /* on a phone the stage already is the phone view; the frame opts in */
+    if (window.innerWidth <= 640) {
+      document.querySelector('.phone-col').classList.add('is-hidden');
+      $('phoneToggle').setAttribute('aria-pressed', 'false');
+    }
+
     /* boot order: share link, then the bench draft, then the locked kit */
     current = Config.houseDefault();
     var resumed = null;
@@ -1619,6 +1656,7 @@
     }, 2500);
 
     updateUndoBtn();
+    refreshNameHints();
     refreshControlReadouts();
     applyOrb();
     setState('idle');

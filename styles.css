@@ -277,7 +277,8 @@ main { position: relative; z-index: 1; padding: 18px 22px 16px; }
   background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg-2) 72%, transparent) 42%);
 }
 
-.state-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.state-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+.state-seg { flex-wrap: wrap; justify-content: center; }
 .state-seg {
   display: flex; gap: 2px; padding: 4px; border-radius: 11px;
   background: color-mix(in srgb, var(--bg-2) 78%, transparent);
@@ -323,6 +324,7 @@ main { position: relative; z-index: 1; padding: 18px 22px 16px; }
 
 /* phone preview */
 .phone-col { flex: none; width: 208px; display: flex; flex-direction: column; gap: 8px; }
+.phone-col.is-hidden { display: none; }
 .phone-shell {
   position: relative; flex: 1; border-radius: 26px; padding: 7px;
   background: linear-gradient(160deg, var(--panel-3), var(--panel-2));
@@ -773,7 +775,7 @@ select.sel:invalid, select.sel option[value=""] { color: var(--text); }
 
 .export-list { display: flex; flex-direction: column; gap: 6px; }
 .export-row {
-  display: grid; grid-template-columns: 26px 1fr auto auto; gap: 10px; align-items: center;
+  display: grid; grid-template-columns: 26px 1fr auto auto auto; gap: 8px; align-items: center;
   padding: 8px 10px; border-radius: 7px;
   background: var(--panel); border: 1px solid var(--line-soft);
   transition: border-color .16s;
@@ -875,9 +877,10 @@ select.sel:invalid, select.sel option[value=""] { color: var(--text); }
   .bench-scroll { padding-bottom: 8px; }
   .bench::after { display: none; }
   .stage-row { flex-direction: column; }
-  .phone-col { width: 100%; flex-direction: row; align-items: flex-end; gap: 12px; }
-  .phone-shell { width: 150px; padding: 5px; }
-  .phone { min-height: 280px; }
+  .phone-col { width: 100%; flex-direction: row; align-items: flex-end; justify-content: center; gap: 12px; }
+  .phone-col.is-hidden { display: none; }
+  .phone-shell { flex: 0 0 auto; width: 168px; padding: 5px; }
+  .phone { min-height: 300px; }
   .phone-label { display: none; }
   .compare-grid { grid-template-columns: 1fr; }
   .cmp-vs { padding: 0; }
@@ -886,14 +889,23 @@ select.sel:invalid, select.sel option[value=""] { color: var(--text); }
   .brand-text p { display: none; }
 }
 @media (max-width: 640px) {
-  main { padding: 14px 12px 50px; }
-  .stage { min-height: 400px; height: 62vh; }
-  .state-seg button { padding: 7px 9px; font-size: 10.5px; }
+  main { padding: 12px 10px 40px; }
+  .stage { min-height: 380px; height: 58vh; }
+  .stage-bottom { padding: 10px; gap: 8px; }
+  .state-seg { width: 100%; }
+  .state-seg button { flex: 1 1 30%; justify-content: center; padding: 7px 6px; font-size: 10.5px; }
   .stage-top { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .scene-pills { max-width: 100%; overflow-x: auto; }
   .head-actions { width: 100%; }
   .txt { width: 100%; }
   .save-inline { flex-wrap: wrap; width: 100%; }
-  .lib-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .quick-actions { flex-wrap: wrap; }
+  .lib-grid { grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); }
+  .state-strip { gap: 4px; }
+  .state-strip canvas { height: 48px; }
+  .compare-controls { flex-direction: column; align-items: stretch; gap: 12px; }
+  .cmp-ctl { flex-direction: column; align-items: stretch; gap: 6px; }
+  .state-seg-sm { flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

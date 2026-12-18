@@ -169,6 +169,7 @@
     buildPack: buildPack,
     downloadPack: downloadPack,
     downloadStills: downloadStills,
+    stills: downloadStills,
     stillCanvas: stillCanvas,
     parsePack: parsePack,
     slug: slug,
