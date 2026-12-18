@@ -15,7 +15,7 @@
 @property --accent-dim{ syntax: '<color>'; inherits: true; initial-value: #0A6E86; }
 @property --text      { syntax: '<color>'; inherits: true; initial-value: #EAF4FF; }
 @property --muted     { syntax: '<color>'; inherits: true; initial-value: #7C97B8; }
-@property --muted-2   { syntax: '<color>'; inherits: true; initial-value: #4E6A8C; }
+@property --muted-2   { syntax: '<color>'; inherits: true; initial-value: #6A8CB2; }
 @property --ink       { syntax: '<color>'; inherits: true; initial-value: #04101C; }
 
 :root {
@@ -30,8 +30,8 @@
   --accent-2: #63E6FF;
   --accent-dim: #0A6E86;
   --text: #EAF4FF;
-  --muted: #7C97B8;
-  --muted-2: #4E6A8C;
+  --muted: #8AA6C6;
+  --muted-2: #6A8CB2;
   --ink: #04101C;
 
   --glow: 0 0 0 transparent;
@@ -62,8 +62,8 @@ html[data-mode="evil"] {
   --accent-2: #FF7C63;
   --accent-dim: #7A1A14;
   --text: #FBECEA;
-  --muted: #A98D89;
-  --muted-2: #6E4A47;
+  --muted: #B79C98;
+  --muted-2: #96706A;
   --ink: #0A0203;
 }
 
@@ -833,17 +833,21 @@ select.sel:invalid, select.sel option[value=""] { color: var(--text); }
 .code .k { color: var(--accent); }
 
 /* ═══════════════ TOASTS ═══════════════ */
-/* Notifications live in the empty middle of the top bar, so they never sit on
-   top of a control. Narrow windows fall back to the bottom centre. */
+/* Notifications dock in the free band under the stage foot, one at a time:
+   they never cover a tab, a state, a slider or the bench. */
 .toasts {
-  position: fixed; top: 13px; left: 50%; translate: -50% 0; z-index: 300;
-  display: flex; flex-direction: column; gap: 8px; align-items: center;
+  position: fixed; bottom: 8px; left: 22px; z-index: 300;
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
   pointer-events: none;
-  width: min(380px, calc(100vw - 780px));
-  min-width: 240px;
+  width: min(446px, 36vw);
 }
-@media (max-width: 1100px) {
-  .toasts { top: auto; bottom: 16px; width: min(92vw, 430px); }
+.toast { align-self: flex-start; padding: 9px 13px; font-size: 12px; }
+@media (max-width: 1280px) {
+  .toasts { width: min(440px, 44vw); }
+}
+@media (max-width: 960px) {
+  .toasts { left: 50%; translate: -50% 0; align-items: center; width: min(92vw, 430px); }
+  .toast { align-self: center; }
 }
 .toast {
   width: 100%; display: flex; align-items: center; gap: 10px;
@@ -1242,3 +1246,18 @@ html[data-perf="low"] .orb-canvas { image-rendering: auto; }
 
 /* `hidden` must win over any display rule (the empty state, the dialogs) */
 [hidden] { display: none !important; }
+
+/* group header: a toggle plus its own reset */
+.group-head { display: flex; align-items: stretch; padding: 0; }
+.group-toggle {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 14px; background: transparent; border: 0; color: var(--text);
+  font-size: 12px; font-weight: 650; letter-spacing: .02em; transition: background .16s;
+}
+.group-toggle:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.group-reset {
+  flex: 0 0 auto; padding: 0 11px; background: transparent; border: 0;
+  border-left: 1px solid var(--line-soft); color: var(--muted-2); font-size: 12px;
+  transition: color .16s, background .16s;
+}
+.group-reset:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }

@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>JARVIS ORB THEME LAB</title>
 <meta name="description" content="A curation surface for the JARVIS orb — compose reactor variants, score them against the five motion states, and export a theme pack.">
-<link rel="stylesheet" href="styles.css?v=17">
+<link rel="stylesheet" href="styles.css?v=19">
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
@@ -137,7 +137,10 @@
         <div class="bench-scroll">
 
           <section class="group">
-            <button class="group-head" aria-expanded="true"><span>Rings</span><span class="group-chev">−</span></button>
+            <div class="group-head">
+              <button class="group-toggle" aria-expanded="true"><span>Rings</span><span class="group-chev">−</span></button>
+              <button class="group-reset" data-reset-group="rings" title="Reset Rings to the house default" aria-label="Reset Rings to the house default">↺</button>
+            </div>
             <div class="group-body">
               <div class="field">
                 <label class="flabel">Ring count <span class="fnote">1–4</span></label>
@@ -174,7 +177,10 @@
           </section>
 
           <section class="group">
-            <button class="group-head" aria-expanded="true"><span>Core</span><span class="group-chev">−</span></button>
+            <div class="group-head">
+              <button class="group-toggle" aria-expanded="true"><span>Core</span><span class="group-chev">−</span></button>
+              <button class="group-reset" data-reset-group="core" title="Reset Core to the house default" aria-label="Reset Core to the house default">↺</button>
+            </div>
             <div class="group-body">
               <div class="field">
                 <label class="flabel">Core style</label>
@@ -203,7 +209,10 @@
           </section>
 
           <section class="group">
-            <button class="group-head" aria-expanded="true"><span>Glow &amp; light</span><span class="group-chev">−</span></button>
+            <div class="group-head">
+              <button class="group-toggle" aria-expanded="true"><span>Glow &amp; light</span><span class="group-chev">−</span></button>
+              <button class="group-reset" data-reset-group="glow" title="Reset Glow &amp; light to the house default" aria-label="Reset Glow &amp; light to the house default">↺</button>
+            </div>
             <div class="group-body">
               <div class="field">
                 <label class="flabel" for="glowR">Glow radius <span class="val" data-val="glow.radius">1.00×</span></label>
@@ -221,7 +230,10 @@
           </section>
 
           <section class="group">
-            <button class="group-head" aria-expanded="true"><span>Scene</span><span class="group-chev">−</span></button>
+            <div class="group-head">
+              <button class="group-toggle" aria-expanded="true"><span>Scene</span><span class="group-chev">−</span></button>
+              <button class="group-reset" data-reset-group="scene" title="Reset Scene to the house default" aria-label="Reset Scene to the house default">↺</button>
+            </div>
             <div class="group-body">
               <div class="field">
                 <label class="flabel">Background</label>
@@ -245,7 +257,10 @@
           </section>
 
           <section class="group">
-            <button class="group-head" aria-expanded="true"><span>Motion character</span><span class="group-chev">−</span></button>
+            <div class="group-head">
+              <button class="group-toggle" aria-expanded="true"><span>Motion character</span><span class="group-chev">−</span></button>
+              <button class="group-reset" data-reset-group="motion" title="Reset Motion character to the house default" aria-label="Reset Motion character to the house default">↺</button>
+            </div>
             <div class="group-body">
               <div class="field">
                 <label class="flabel">Energy</label>
@@ -265,7 +280,10 @@
           </section>
 
           <section class="group">
-            <button class="group-head" aria-expanded="true"><span>Mode</span><span class="group-chev">−</span></button>
+            <div class="group-head">
+              <button class="group-toggle" aria-expanded="true"><span>Mode</span><span class="group-chev">−</span></button>
+              <button class="group-reset" data-reset-group="mode" title="Reset Mode to the house default" aria-label="Reset Mode to the house default">↺</button>
+            </div>
             <div class="group-body">
               <div class="field">
                 <label class="flabel">Lighting</label>
@@ -279,7 +297,10 @@
           </section>
 
           <section class="group">
-            <button class="group-head" aria-expanded="true"><span>State energy</span><span class="group-chev">−</span></button>
+            <div class="group-head">
+              <button class="group-toggle" aria-expanded="true"><span>State energy</span><span class="group-chev">−</span></button>
+              <button class="group-reset" data-reset-group="energy" title="Reset State energy to the house default" aria-label="Reset State energy to the house default">↺</button>
+            </div>
             <div class="group-body">
               <p class="fhelp">How much of a voice each of the five states gets. <span class="lock">1.00×</span> is the locked kit.</p>
               <div class="state-sliders" id="stateSliders"></div>
@@ -540,13 +561,13 @@
 
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
-<script src="src/palette.js?v=17"></script>
-<script src="src/scene.js?v=17"></script>
-<script src="src/config.js?v=17"></script>
-<script src="src/orb.js?v=17"></script>
-<script src="src/library.js?v=17"></script>
-<script src="src/compare.js?v=17"></script>
-<script src="src/export.js?v=17"></script>
-<script src="src/app.js?v=17"></script>
+<script src="src/palette.js?v=19"></script>
+<script src="src/scene.js?v=19"></script>
+<script src="src/config.js?v=19"></script>
+<script src="src/orb.js?v=19"></script>
+<script src="src/library.js?v=19"></script>
+<script src="src/compare.js?v=19"></script>
+<script src="src/export.js?v=19"></script>
+<script src="src/app.js?v=19"></script>
 </body>
 </html>

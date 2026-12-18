@@ -149,17 +149,36 @@
     } else fallback();
   }
 
-  /* ═══════════════ toasts ═══════════════ */
+  /* ═══════════════ toasts ═══════════════
+     One at a time, in a queue: several short toasts never stack up over the
+     stage. An error takes a little longer on screen. */
+  var toastQueue = [];
+  var toastBusy = false;
+
   function toast(msg, kind) {
+    if (toastQueue.length > 5) toastQueue.shift();
+    toastQueue.push({ msg: msg, kind: kind });
+    if (!toastBusy) nextToast();
+  }
+
+  function nextToast() {
+    var item = toastQueue.shift();
+    if (!item) { toastBusy = false; return; }
+    toastBusy = true;
     var host = $('toasts');
     var el = document.createElement('div');
-    el.className = 'toast' + (kind === 'err' ? ' is-err' : '');
-    el.textContent = msg;
+    el.className = 'toast' + (item.kind === 'err' ? ' is-err' : '');
+    el.textContent = item.msg;
+    host.innerHTML = '';
     host.appendChild(el);
+    var linger = item.kind === 'err' ? 4800 : 3000;
     setTimeout(function () {
       el.classList.add('is-out');
-      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 260);
-    }, kind === 'err' ? 5200 : 3200);
+      setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+        nextToast();
+      }, 240);
+    }, linger);
   }
 
   /* ═══════════════ mode ═══════════════ */
@@ -837,18 +856,26 @@
     if (next === 'compare') { cmp.refreshSelects(); cmp.refreshStateSelects(); cmp.mount(); }
     if (next === 'export') refreshExportList();
 
-    /* minis only burn frames while the library is up */
-    if (next !== 'library') {
-      cardOrbs.forEach(function (o) { o.stop(); });
-    } else {
-      observeCards();
-    }
+    /* every orb burns frames only while its own screen is up */
+    var onLab = next === 'lab';
+    var onLibrary = next === 'library';
+    var onCompare = next === 'compare';
 
-    if (next === 'lab') {
+    if (onLab) {
+      mainOrb.start(); phoneOrb.start();
       stripOrbs.forEach(function (o) { o.start(); });
     } else {
+      mainOrb.stop(); phoneOrb.stop();
       stripOrbs.forEach(function (o) { o.stop(); });
     }
+
+    if (onLibrary) {
+      observeCards();
+    } else {
+      cardOrbs.forEach(function (o) { o.stop(); });
+    }
+
+    cmp.setActive(onCompare);
   }
 
   /* ═══════════════ export screen ═══════════════ */
@@ -1241,13 +1268,56 @@
     });
 
     /* ── group collapse ── */
-    $$('.group-head').forEach(function (h) {
+    $$('.group-toggle').forEach(function (h) {
       h.addEventListener('click', function () {
-        var g = h.parentNode;
+        var g = h.parentNode.parentNode;
         var collapsed = g.getAttribute('data-collapsed') === 'true';
         g.setAttribute('data-collapsed', collapsed ? 'false' : 'true');
         h.setAttribute('aria-expanded', collapsed ? 'true' : 'false');
         h.querySelector('.group-chev').textContent = collapsed ? '−' : '+';
+      });
+    });
+
+    /* ── reset one part of the kit, keep the rest ── */
+    $$('.group-reset').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var group = b.dataset.resetGroup;
+        var name = b.closest('.group').querySelector('.group-toggle span').textContent;
+        if (group === 'mode') { setMode('normal'); toast('Mode reset — NORMAL lighting.'); return; }
+        var d = Config.houseDefault();
+        var changed = 0;
+        if (group === 'rings') {
+          pushUndo('reset-rings');
+          current.rings = Config.clone(d.rings);
+          changed = 5;
+        } else if (group === 'core') {
+          pushUndo('reset-core');
+          current.core = Config.clone(d.core);
+          changed = 3;
+        } else if (group === 'glow') {
+          pushUndo('reset-glow');
+          current.glow = Config.clone(d.glow);
+          changed = 3;
+        } else if (group === 'scene') {
+          pushUndo('reset-scene');
+          current.scene = Config.clone(d.scene);
+          changed = 2;
+        } else if (group === 'motion') {
+          pushUndo('reset-motion');
+          current.motion.character = d.motion.character;
+          current.motion.reduced = d.motion.reduced;
+          changed = 2;
+        } else if (group === 'energy') {
+          pushUndo('reset-energy');
+          current.motion.energy = Config.clone(d.motion.energy);
+          changed = 5;
+        }
+        refreshControlReadouts();
+        applyOrb();
+        scheduleDraft();
+        refreshExportList();
+        if (cmp) cmp.render();
+        toast(name.trim() + ' reset to the house default' + (changed > 1 ? ' (' + changed + ' fields).' : '.'));
       });
     });
 
@@ -1662,6 +1732,7 @@
     phoneOrb.start();
     buildStateStrip();
     stripOrbs.forEach(function (o) { o.start(); });
+    /* compare starts quiet; its screen wakes it */
 
     brandOrb = new Orb($('brandOrb'), { scale: 0.16, simple: true });
     brandOrb.setConfig(Config.houseDefault());

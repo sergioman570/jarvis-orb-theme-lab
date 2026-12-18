@@ -27,8 +27,16 @@
       if (!canvas || !bgHost) return;
       self.orbs[k] = new Orb(canvas, { scale: 0.62 });
       self.scenes[k] = new Scene(bgHost);
-      self.orbs[k].start();
     });
+  };
+
+  /* only the compare screen clocks its two orbs */
+  Compare.prototype.setActive = function (on) {
+    ['a', 'b'].forEach(function (k) {
+      var orb = this.orbs[k];
+      if (!orb) return;
+      if (on) orb.start(); else orb.stop();
+    }, this);
   };
 
   Compare.prototype.mount = function () {
