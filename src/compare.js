@@ -151,6 +151,11 @@
   };
 
 
+  Compare.prototype.setPick = function (slot, id) {
+    this.picks[slot] = id;
+    this.render();
+  };
+
   Compare.prototype.setState = function (state) {
     this.state = state;
     ['a', 'b'].forEach(function (k) {
