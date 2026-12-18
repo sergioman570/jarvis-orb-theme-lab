@@ -11,6 +11,8 @@
     this.sync = true;
     this.scene = 'grid';
     this.picks = { a: null, b: null };
+    this.guests = {};          // linked variants that are not in the library
+    this.guestSeq = 0;
     this.orbs = { a: null, b: null };
     this.scenes = { a: null, b: null };
     this.states = { a: 'idle', b: 'idle' };
@@ -86,25 +88,68 @@
     });
   };
 
+  Compare.prototype.lookup = function (id) {
+    return this.lib.get(id) || this.guests[id] || null;
+  };
+
+  /* a linked variant that already lives in the library links to it */
+  Compare.prototype.findInLibrary = function (v) {
+    var rec = JSON.stringify(Config.toPackRecord(v));
+    var all = this.lib.all();
+    for (var i = 0; i < all.length; i++) {
+      if (JSON.stringify(Config.toPackRecord(all[i])) === rec) return all[i].id;
+    }
+    return null;
+  };
+
+  Compare.prototype.addGuest = function (variant) {
+    var id = 'guest-' + (++this.guestSeq);
+    var v = Config.normalize(variant);
+    v.preset = false;
+    this.guests[id] = v;
+    return id;
+  };
+
+  /* a pairing: two variants (library or linked), a motion state and a scene */
+  Compare.prototype.setPair = function (a, b, state, scene) {
+    this.guests = {};
+    this.guestSeq = 0;
+    this.picks.a = this.findInLibrary(a) || this.addGuest(a);
+    this.picks.b = this.findInLibrary(b) || this.addGuest(b);
+    this.state = Config.STATE_KEYS.indexOf(state) >= 0 ? state : 'idle';
+    this.scene = scene === 'own' || Config.SCENES.indexOf(scene) >= 0 ? scene : 'grid';
+    this.sync = true;
+    this.refreshSelects();
+    this.render();
+  };
+
   Compare.prototype.refreshSelects = function () {
-    var items = this.lib.all();
+    var items = this.lib.all().slice();
+    var self = this;
+    Object.keys(this.guests).forEach(function (id) {
+      var g = self.guests[id];
+      if (self.picks.a === id || self.picks.b === id) items.push(g);
+    });
     ['A', 'B'].forEach(function (k) {
       var sel = document.getElementById('cmpSel' + k);
       if (!sel) return;
       var current = this.picks[k.toLowerCase()];
-      sel.innerHTML = items.map(function (v) {
-        var star = v.starred ? '★ ' : '';
-        var tag = v.mode === 'evil' ? ' · EVIL' : '';
-        return '<option value="' + v.id + '"' + (v.id === current ? ' selected' : '') + '>' +
-          esc(star + v.name + tag) + '</option>';
-      }).join('');
+      sel.innerHTML = '';
+      /* guests are addressed by their own id, not by a library lookup */
+      items.forEach(function (v) {
+        var opt = document.createElement('option');
+        var id = v.id || (function () {
+          for (var gid in self.guests) if (self.guests[gid] === v) return gid;
+          return v.name;
+        })();
+        opt.value = id;
+        opt.textContent = (v.starred ? '★ ' : '') + v.name + (v.mode === 'evil' ? ' · EVIL' : '');
+        if (id === current) opt.selected = true;
+        sel.appendChild(opt);
+      });
     }, this);
   };
 
-  Compare.prototype.setPick = function (slot, id) {
-    this.picks[slot] = id;
-    this.render();
-  };
 
   Compare.prototype.setState = function (state) {
     this.state = state;
@@ -153,7 +198,7 @@
     var self = this;
     ['a', 'b'].forEach(function (k) {
       var id = self.picks[k];
-      var v = id ? self.lib.get(id) : null;
+      var v = id ? self.lookup(id) : null;
       var orb = self.orbs[k], scene = self.scenes[k];
       var tag = document.getElementById('cmpTag' + k.toUpperCase());
       var meta = document.getElementById('cmpMeta' + k.toUpperCase());
@@ -225,7 +270,7 @@
     var host = document.getElementById('cmpDiff');
     var rows = document.getElementById('cmpDiffRows');
     if (!host || !rows) return;
-    var a = this.lib.get(this.picks.a), b = this.lib.get(this.picks.b);
+    var a = this.lookup(this.picks.a), b = this.lookup(this.picks.b);
     if (!a || !b || a.id === b.id) { host.hidden = true; rows.innerHTML = ''; return; }
 
     var html = [], same = 0;
@@ -266,7 +311,7 @@
   Compare.prototype.updateVerdict = function () {
     var el = document.getElementById('cmpVerdict');
     if (!el) return;
-    var a = this.lib.get(this.picks.a), b = this.lib.get(this.picks.b);
+    var a = this.lookup(this.picks.a), b = this.lookup(this.picks.b);
     if (!a || !b) {
       this.updateDiff();
       el.textContent = 'Pick two variants to begin. Both orbs are live — judge the motion, not the still.';

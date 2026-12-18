@@ -123,7 +123,7 @@ Import validates every field against these ranges. A malformed file is rejected 
 - **The Stage** — the orb is alive the moment the page opens, in all five motion states and both lighting modes. The state strip under it shows the same variant in all five states at once. **PHONE** toggles the phone-frame preview (hidden by default below 640px, where the stage already is the phone view). The scene pills switch between nine background families.
 - **The Parts Bench** — rings (1–4, 6–96 segments, seven arc patterns, per-ring speed and direction), nine core styles, glow, scene, motion character, reduced motion, per-state energy and mode. Every group has its own reset. **UNDO** (⌘Z) walks back, and the bench draft resumes on reload.
 - **The Variant Library** — 30 house presets and everything you save, each a live miniature, with search, sort, filter, star, rename, duplicate, delete.
-- **Compare** — two live orbs side by side under a shared state and scene, or, with state sync off, a state of its own per side. **PICK A PAIR** chooses for you.
+- **Compare** — two live orbs side by side under a shared state and scene, or, with state sync off, a state of its own per side. **PICK A PAIR** chooses for you. **What differs** lists every parameter that differs with both values. **LINK PAIR** copies a `#c=` URL that reopens that exact pairing, state and scene.
 - **Export** — theme pack JSON (with a preview you can read before downloading, and a copy button per variant), a still PNG per variant or one contact sheet, and a 4-second WebM loop where the browser can record canvas video. Import validates every field and rejects a bad file whole.
 
 ## Keyboard
@@ -145,6 +145,10 @@ Import validates every field against these ranges. A malformed file is rejected 
 Share links carry the composition in the URL (`#v=…`), so a variant can be sent to Price without saving it to the library first.
 
 The bench draft, the library, and your stars all live in `localStorage` and resume on reload.
+
+## Self test
+
+Open `tests.html` (or the "Run the self test" link in the help card). It runs 12 checks against the real modules: the house default validates, the pack record keeps the required shape, the pack round-trips through JSON, all 29 house presets are valid and ship, the 85% ceiling holds, a malformed pack is rejected whole with every problem listed, garbage is not a pack, every enum value is accepted, a still renders a real PNG plate, an EVIL still carries no cyan, and the two palettes share no colour. All 12 pass.
 
 ## Storage
 

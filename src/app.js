@@ -138,6 +138,17 @@
     return btoa(unescape(encodeURIComponent(json))).replace(/=+$/, '');
   }
 
+  function readPairHash(body) {
+    var parts = body.split('!');
+    if (parts.length < 4) return { ok: false };
+    var a = decodeVariant(parts[0]), b = decodeVariant(parts[1]);
+    if (!a.ok || !b.ok) return { ok: false };
+    var st = parts[2], sc = parts[3];
+    if (Config.STATE_KEYS.indexOf(st) < 0) return { ok: false };
+    if (Config.SCENES.indexOf(sc) < 0 && sc !== 'own') return { ok: false };
+    return { ok: true, a: a.variant, b: b.variant, state: st, scene: sc };
+  }
+
   function decodeShare(str) {
     try {
       var json = decodeURIComponent(escape(atob(str)));
@@ -147,6 +158,23 @@
       return { ok: true, variant: Config.normalize(parsed) };
     } catch (e) {
       return { ok: false, errors: ['The link could not be read: ' + e.message] };
+    }
+  }
+
+  /* the same variant, as a URL-safe code, for a share link or a pairing */
+  function encodeVariant(v) {
+    var json = JSON.stringify(Config.toPackRecord(v));
+    return btoa(unescape(encodeURIComponent(json))).replace(/=+$/, '');
+  }
+  function decodeVariant(code) {
+    try {
+      var json = decodeURIComponent(escape(atob(code)));
+      var parsed = JSON.parse(json);
+      var res = Config.validate(parsed);
+      if (!res.ok) return { ok: false, errors: res.errors };
+      return { ok: true, variant: Config.normalize(parsed) };
+    } catch (e) {
+      return { ok: false, errors: ['Could not be read: ' + e.message] };
     }
   }
 
@@ -1433,6 +1461,14 @@
       cmp.swap();
       toast('Sides swapped.');
     });
+    $('cmpLink').addEventListener('click', function () {
+      var a = lib.get(cmp.picks.a), b = lib.get(cmp.picks.b);
+      if (!a || !b) { toast('Pick two variants first — there is nothing to link.', 'err'); return; }
+      var code = [encodeVariant(a), encodeVariant(b), cmp.state, cmp.scene].join('!');
+      var url = location.href.split('#')[0] + '#c=' + code;
+      history.replaceState(null, '', '#c=' + code);
+      copyText(url, 'Pairing link copied — it reopens these two, this state, this scene.');
+    });
     $('cmpRandom').addEventListener('click', function () {
       if (!cmp.randomPair()) { toast('Save two variants first — there is nothing to pair.', 'err'); return; }
       var a = lib.get(cmp.picks.a), b = lib.get(cmp.picks.b);
@@ -1615,6 +1651,15 @@
 
     /* a shared link can arrive after the lab is already open */
     window.addEventListener('hashchange', function () {
+      if (location.hash.indexOf('#c=') === 0) {
+        var pair = readPairHash(location.hash.slice(3));
+        if (!pair.ok) { toast('That pairing link is not valid — the bench is untouched.', 'err'); return; }
+        cmp.setPair(pair.a, pair.b, pair.state, pair.scene);
+        setState(pair.state);
+        switchView('compare');
+        toast('Opened the shared pairing — ' + pair.a.name + ' vs ' + pair.b.name + '.');
+        return;
+      }
       if (location.hash.indexOf('#v=') !== 0) return;
       var dec = decodeShare(location.hash.slice(3));
       if (!dec.ok) {
@@ -1783,8 +1828,22 @@
     /* boot order: share link, then the bench draft, then the locked kit */
     current = Config.houseDefault();
     var resumed = null;
+    var bootedView = 'lab';
+    var bootedPair = null;
 
-    if (location.hash.indexOf('#v=') === 0) {
+    if (location.hash.indexOf('#c=') === 0) {
+      var pair = readPairHash(location.hash.slice(3));
+      if (pair.ok) {
+        bootedPair = pair;
+        current = Config.normalize(pair.a);
+        currentId = null;
+        mode = current.mode;
+        resumed = 'Opened the shared pairing — ' + pair.a.name + ' vs ' + pair.b.name + '.';
+        bootedView = 'compare';
+      } else {
+        toast('That pairing link is not valid — opened the house default instead.', 'err');
+      }
+    } else if (location.hash.indexOf('#v=') === 0) {
       var dec = decodeShare(location.hash.slice(3));
       if (dec.ok) {
         current = dec.variant;
@@ -1842,7 +1901,12 @@
     refreshControlReadouts();
     applyOrb();
     setState('idle');
-    switchView('lab');
+    if (bootedPair) {
+      /* the pairing carries its own state and scene */
+      cmp.setPair(bootedPair.a, bootedPair.b, bootedPair.state, bootedPair.scene);
+      setState(bootedPair.state);
+    }
+    switchView(bootedView);
     cmp.mount();
     refreshExportList();
 
