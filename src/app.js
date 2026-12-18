@@ -20,6 +20,7 @@
   var auto = null;
   var brandOrb = null;
   var filter = 'all';
+  var searchQuery = '';
   var cardOrbs = [];
   var cardObserver = null;
   var busy = false;
@@ -507,6 +508,7 @@
     var items = lib.all();
     var starredCount = lib.starred().length;
     var savedCount = lib.saved().length;
+    var q = searchQuery.trim().toLowerCase();
 
     renderLibBadge();
     $('cAll').textContent = String(items.length);
@@ -518,9 +520,12 @@
       ? items.length + ' variants · ' + savedCount + ' saved by you · ' + starredCount + ' starred'
       : items.length + ' house presets · nothing saved yet · ' + starredCount + ' starred';
 
-    $('libHint').textContent = starredCount
-      ? starredCount + ' starred — these are what the theme pack ships.'
-      : 'Nothing starred yet: the pack will fall back to every variant.';
+    $('libHint').textContent = q
+      ? list.length + ' of ' + items.length + ' match “' + searchQuery.trim() + '”.' +
+        (starredCount ? ' ' + starredCount + ' starred.' : '')
+      : (starredCount
+        ? starredCount + ' starred — these are what the theme pack ships.'
+        : 'Nothing starred yet: the pack will fall back to every variant.');
 
     /* tear down old minis */
     cardOrbs.forEach(function (o) { o.destroy(); });
@@ -534,6 +539,12 @@
       return true;
     });
 
+    if (q) {
+      list = list.filter(function (v) {
+        return v.name.toLowerCase().indexOf(q) >= 0;
+      });
+    }
+
     list = sortVariants(list, sortMode);
 
     grid.innerHTML = '';
@@ -545,9 +556,11 @@
     if (!list.length && items.length) {
       var note = document.createElement('div');
       note.className = 'empty';
-      note.innerHTML = '<h3>Nothing matches that filter</h3><p>' +
-        (filter === 'starred' ? 'You have not starred anything yet. Hit the star on a card to mark a favourite — starred variants are what the export ship.'
-          : 'No variants in this lighting yet.') + '</p>';
+      var why = q ? 'No variant is called “' + esc(searchQuery.trim()) + '”.'
+        : (filter === 'starred'
+          ? 'You have not starred anything yet. Hit the star on a card to mark a favourite — starred variants are what the export ships.'
+          : 'No variants in this lighting yet.');
+      note.innerHTML = '<h3>Nothing matches</h3><p>' + why + '</p>';
       grid.appendChild(note);
     }
 
@@ -602,6 +615,9 @@
     var thumb = document.createElement('div');
     thumb.className = 'card-thumb';
     thumb.title = 'Load ' + v.name + ' into the lab';
+    thumb.tabIndex = 0;
+    thumb.setAttribute('role', 'button');
+    thumb.setAttribute('aria-label', 'Load ' + v.name + ' into the lab');
 
     var bgHost = document.createElement('div');
     bgHost.className = 'card-bg';
@@ -635,7 +651,9 @@
       var clean = nameInput.value.trim();
       if (!clean) { nameInput.value = v.name; return; }
       lib.rename(v.id, clean);
+      if (currentId === v.id) current.name = clean;
       toast('Renamed to "' + clean + '".');
+      applyOrb();
       renderLibrary();
       refreshExportList();
       if (cmp) { cmp.refreshSelects(); cmp.render(); }
@@ -691,7 +709,7 @@
       var name = v.name;
       lib.remove(v.id);
       toast(v.preset ? '"' + name + '" removed from the gallery. Restore House Presets brings it back.' : '"' + name + '" deleted.');
-      if (currentId === v.id) { currentId = null; }
+      if (currentId === v.id) { currentId = null; applyOrb(); }
       renderLibrary();
       refreshExportList();
       if (cmp) { cmp.refreshSelects(); cmp.render(); }
@@ -708,6 +726,9 @@
     body.appendChild(actions);
 
     thumb.addEventListener('click', function () { loadVariant(v.id); });
+    thumb.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadVariant(v.id); }
+    });
     card.appendChild(thumb);
     card.appendChild(body);
 
@@ -866,7 +887,8 @@
         (v.starred ? '<span class="mini-tag on">★</span>' : '') +
         '</span>' +
         '<button class="clone" data-copy="' + i + '" title="Copy this variant as JSON">COPY</button>' +
-        '<button class="clone" data-still="' + i + '" title="Download this variant as a PNG still">PNG</button>';
+        '<button class="clone" data-still="' + i + '" title="Download this variant as a PNG still">PNG</button>' +
+        '<button class="clone" data-link="' + i + '" title="Copy a link that reopens this variant">LINK</button>';
       host.appendChild(row);
     });
 
@@ -1134,6 +1156,12 @@
       });
     });
 
+    /* ── library search ── */
+    $('libSearch').addEventListener('input', function () {
+      searchQuery = this.value || '';
+      renderLibrary();
+    });
+
     /* ── library sort ── */
     $('libSort').addEventListener('change', function () {
       sortMode = this.value;
@@ -1341,6 +1369,15 @@
           if (done) toast('"' + vs.name + '" exported as a ' + px + '×' + px + ' PNG (' + (vs.savedState || 'idle') + ' state).');
           else if (failure) toast('Could not encode "' + vs.name + '" as PNG.', 'err');
         }, px);
+        return;
+      }
+      var linkBtn = e.target.closest('[data-link]');
+      if (linkBtn) {
+        var listL = packSelection();
+        var vl = listL[parseInt(linkBtn.dataset.link, 10)];
+        if (!vl) return;
+        var url = location.href.split('#')[0] + '#v=' + encodeShare(vl);
+        copyText(url, 'Link to "' + vl.name + '" copied — it reopens this variant exactly.');
         return;
       }
       var b = e.target.closest('[data-copy]');

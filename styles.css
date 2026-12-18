@@ -775,7 +775,7 @@ select.sel:invalid, select.sel option[value=""] { color: var(--text); }
 
 .export-list { display: flex; flex-direction: column; gap: 6px; }
 .export-row {
-  display: grid; grid-template-columns: 26px 1fr auto auto auto; gap: 8px; align-items: center;
+  display: grid; grid-template-columns: 26px 1fr auto auto auto auto; gap: 6px; align-items: center;
   padding: 8px 10px; border-radius: 7px;
   background: var(--panel); border: 1px solid var(--line-soft);
   transition: border-color .16s;
@@ -1178,9 +1178,10 @@ kbd {
 
 .export-row .clone {
   border: 1px solid var(--line-soft); background: transparent; color: var(--muted-2);
-  border-radius: 5px; padding: 3px 7px; font-family: var(--mono); font-size: 8px;
-  letter-spacing: .09em; transition: color .16s, border-color .16s;
+  border-radius: 5px; padding: 3px 6px; font-family: var(--mono); font-size: 7.5px;
+  letter-spacing: .06em; transition: color .16s, border-color .16s;
 }
+.card-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .export-row .clone:hover { color: var(--accent); border-color: var(--accent-dim); }
 
 /* low-perf mode: the clock reports it and the renderers drop their DPR */
@@ -1226,3 +1227,18 @@ html[data-perf="low"] .orb-canvas { image-rendering: auto; }
 .cmp-state-sel:disabled { opacity: .35; cursor: not-allowed; }
 .state-seg-sm.is-locked, .state-seg-sm.is-locked button, .state-seg.is-locked button { cursor: not-allowed; }
 #cmpStateSeg.is-locked { opacity: .35; }
+
+/* the bench is long: its section headers stay put while the body scrolls */
+.group-head {
+  position: sticky; top: 0; z-index: 3;
+  background: color-mix(in srgb, var(--panel-2) 96%, transparent);
+  backdrop-filter: blur(8px);
+}
+.group-save .group-head, .group:last-child .group-head { position: static; }
+.txt-sm { font-size: 11px; padding: 6px 9px; width: 160px; }
+.txt-sm::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+.lib-grid > .empty { grid-column: 1 / -1; margin: 24px auto; }
+
+/* `hidden` must win over any display rule (the empty state, the dialogs) */
+[hidden] { display: none !important; }
