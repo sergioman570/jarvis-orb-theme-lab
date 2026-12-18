@@ -45,7 +45,10 @@
           'scene.type': '"grid" | "hex" | "stars" | "plain"',
           'scene.density': 'number 0–1 · scene line/star density',
           'motion.character': '"calm" | "standard" | "alive" · scales every animation\'s energy',
-          'motion.reduced': 'boolean · reduced-motion pose (near-still, every state still legible)'
+          'motion.reduced': 'boolean · reduced-motion pose (near-still, every state still legible)',
+          'motion.energy': 'object keyed idle/listening/thinking/speaking/working, each 0–2 · per-state energy, 1 is the locked kit',
+          'rings.direction': '1 = clockwise, -1 = counter-clockwise · global spin direction',
+          'rings.perRing': 'array of { speed 0.2–3, direction 1|-1 }, index 0 outermost · the per-ring override'
         },
         states: ['idle', 'listening', 'thinking', 'speaking', 'working']
       },

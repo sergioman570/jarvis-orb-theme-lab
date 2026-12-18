@@ -166,51 +166,50 @@
       });
     });
 
+    /* the value checks below only speak for fields the file actually has, so a
+       missing field is reported once (as missing) and a wrong value is reported
+       on its own — every problem in the file is listed in one pass */
+    function has(o, k) { return o && typeof o === 'object' && k in o; }
+
     var r = raw.rings;
-    if (r && typeof r === 'object') {
-      if (!isInt(r.count) || r.count < 1 || r.count > 4) errors.push('rings.count: must be a whole number 1–4.');
-      if (!isInt(r.segments) || r.segments < 6 || r.segments > 96) errors.push('rings.segments: must be a whole number 6–96.');
-      if (PATTERNS.indexOf(r.pattern) < 0) errors.push('rings.pattern: must be one of ' + PATTERNS.join(' / ') + '.');
-      if (typeof r.speed !== 'number' || !isFinite(r.speed) || r.speed < 0.2 || r.speed > 3) errors.push('rings.speed: must be 0.2–3.');
-      if (r.direction !== 1 && r.direction !== -1) errors.push('rings.direction: must be 1 (clockwise) or -1 (counter-clockwise).');
-      if ('perRing' in r) {
-        if (!Array.isArray(r.perRing)) errors.push('rings.perRing: must be an array.');
-        else if (r.perRing.length < r.count) errors.push('rings.perRing: needs at least ' + r.count + ' entries.');
-      }
+    if (has(r, 'count') && (!isInt(r.count) || r.count < 1 || r.count > 4)) errors.push('rings.count: must be a whole number 1–4.');
+    if (has(r, 'segments') && (!isInt(r.segments) || r.segments < 6 || r.segments > 96)) errors.push('rings.segments: must be a whole number 6–96.');
+    if (has(r, 'pattern') && PATTERNS.indexOf(r.pattern) < 0) errors.push('rings.pattern: must be one of ' + PATTERNS.join(' / ') + '.');
+    if (has(r, 'speed') && (typeof r.speed !== 'number' || !isFinite(r.speed) || r.speed < 0.2 || r.speed > 3)) errors.push('rings.speed: must be 0.2–3.');
+    if (has(r, 'direction') && r.direction !== 1 && r.direction !== -1) errors.push('rings.direction: must be 1 (clockwise) or -1 (counter-clockwise).');
+    if (has(r, 'perRing')) {
+      if (!Array.isArray(r.perRing)) errors.push('rings.perRing: must be an array.');
+      else if (isInt(r.count) && r.perRing.length < r.count) errors.push('rings.perRing: needs at least ' + r.count + ' entries.');
     }
+
     var c = raw.core;
-    if (c && typeof c === 'object') {
-      if (CORE_STYLES.indexOf(c.style) < 0) errors.push('core.style: must be one of ' + CORE_STYLES.join(' / ') + '.');
-      if (typeof c.size !== 'number' || c.size < 0.15 || c.size > 1) errors.push('core.size: must be 0.15–1.');
-      if (typeof c.brightness !== 'number' || c.brightness < 0.15 || c.brightness > BRIGHTNESS_CEILING) {
-        errors.push('core.brightness: must be 0.15–0.85 (the hard ceiling is 85% of full white).');
-      }
+    if (has(c, 'style') && CORE_STYLES.indexOf(c.style) < 0) errors.push('core.style: must be one of ' + CORE_STYLES.join(' / ') + '.');
+    if (has(c, 'size') && (typeof c.size !== 'number' || c.size < 0.15 || c.size > 1)) errors.push('core.size: must be 0.15–1.');
+    if (has(c, 'brightness') && (typeof c.brightness !== 'number' || c.brightness < 0.15 || c.brightness > BRIGHTNESS_CEILING)) {
+      errors.push('core.brightness: must be 0.15–0.85 (the hard ceiling is 85% of full white).');
     }
+
     var g = raw.glow;
-    if (g && typeof g === 'object') {
-      if (typeof g.radius !== 'number' || g.radius < 0.3 || g.radius > 2) errors.push('glow.radius: must be 0.3–2.');
-      if (typeof g.intensity !== 'number' || g.intensity < 0 || g.intensity > 1) errors.push('glow.intensity: must be 0–1.');
-      if (typeof g.edge !== 'number' || g.edge < 0 || g.edge > 1) errors.push('glow.edge: must be 0–1.');
-    }
-    var s = raw.scene;
-    if (s && typeof s === 'object') {
-      if (SCENES.indexOf(s.type) < 0) errors.push('scene.type: must be one of ' + SCENES.join(' / ') + '.');
-      if (typeof s.density !== 'number' || s.density < 0 || s.density > 1) errors.push('scene.density: must be 0–1.');
-    }
+    if (has(g, 'radius') && (typeof g.radius !== 'number' || g.radius < 0.3 || g.radius > 2)) errors.push('glow.radius: must be 0.3–2.');
+    if (has(g, 'intensity') && (typeof g.intensity !== 'number' || g.intensity < 0 || g.intensity > 1)) errors.push('glow.intensity: must be 0–1.');
+    if (has(g, 'edge') && (typeof g.edge !== 'number' || g.edge < 0 || g.edge > 1)) errors.push('glow.edge: must be 0–1.');
+
+    var sc = raw.scene;
+    if (has(sc, 'type') && SCENES.indexOf(sc.type) < 0) errors.push('scene.type: must be one of ' + SCENES.join(' / ') + '.');
+    if (has(sc, 'density') && (typeof sc.density !== 'number' || sc.density < 0 || sc.density > 1)) errors.push('scene.density: must be 0–1.');
+
     var m = raw.motion;
-    if (m && typeof m === 'object') {
-      if (CHARACTERS.indexOf(m.character) < 0) errors.push('motion.character: must be one of ' + CHARACTERS.join(' / ') + '.');
-      if (typeof m.reduced !== 'boolean') errors.push('motion.reduced: must be true or false.');
-      if ('energy' in m) {
-        if (!m.energy || typeof m.energy !== 'object' || Array.isArray(m.energy)) {
-          errors.push('motion.energy: must be an object keyed by state.');
-        } else {
-          STATE_KEYS.forEach(function (k) {
-            if (!(k in m.energy)) { errors.push('motion.energy.' + k + ': missing.'); return; }
-            var ev = m.energy[k];
-            if (typeof ev !== 'number' || ev < 0 || ev > 2) errors.push('motion.energy.' + k + ': must be 0–2.');
-          });
-        }
+    if (has(m, 'character') && CHARACTERS.indexOf(m.character) < 0) errors.push('motion.character: must be one of ' + CHARACTERS.join(' / ') + '.');
+    if (has(m, 'reduced') && typeof m.reduced !== 'boolean') errors.push('motion.reduced: must be true or false.');
+    if (has(m, 'energy')) {
+      if (!m.energy || typeof m.energy !== 'object' || Array.isArray(m.energy)) {
+        errors.push('motion.energy: must be an object keyed by state.');
+      } else {
+        STATE_KEYS.forEach(function (k) {
+          if (!(k in m.energy)) { errors.push('motion.energy.' + k + ': missing.'); return; }
+          var ev = m.energy[k];
+          if (typeof ev !== 'number' || ev < 0 || ev > 2) errors.push('motion.energy.' + k + ': must be 0–2.');
+        });
       }
     }
 

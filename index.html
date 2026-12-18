@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>JARVIS ORB THEME LAB</title>
 <meta name="description" content="A curation surface for the JARVIS orb — compose reactor variants, score them against the five motion states, and export a theme pack.">
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="stylesheet" href="styles.css?v=23">
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
@@ -131,6 +131,7 @@
         <div class="bench-head">
           <h2>Parts bench</h2>
           <button class="btn btn-ghost btn-sm" id="undoBtn" title="Undo the last bench change (⌘Z)" disabled>UNDO</button>
+          <button class="btn btn-ghost btn-sm" id="redoBtn" title="Redo the change you undid (⇧⌘Z)" disabled>REDO</button>
           <button class="btn btn-ghost btn-sm" id="resetBtn" title="Restore the locked kit look">RESET TO HOUSE DEFAULT</button>
         </div>
 
@@ -445,6 +446,11 @@
       </div>
     </div>
 
+    <div class="cmp-diff" id="cmpDiff" hidden>
+      <h3>What differs</h3>
+      <div class="diff-rows" id="cmpDiffRows"></div>
+    </div>
+
     <div class="cmp-verdict">
       <p id="cmpVerdict">Pick two variants to begin. Both orbs are live — judge the motion, not the still.</p>
       <div class="cmp-verdict-actions">
@@ -523,6 +529,7 @@
           <dt><kbd>F</kbd></dt><dd>Expand the orb full-screen</dd>
           <dt><kbd>Esc</kbd></dt><dd>Close the expand view or this card</dd>
           <dt><kbd>⌘Z</kbd></dt><dd>Undo the last bench change</dd>
+          <dt><kbd>⇧⌘Z</kbd></dt><dd>Redo what you undid</dd>
           <dt><kbd>Space</kbd></dt><dd>Auto-cycle the five states</dd>
           <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Step to the previous or next state</dd>
         </dl>
@@ -536,6 +543,8 @@
           <li><strong>Scene</strong> — nine background families behind the orb, painted once per change, never per frame.</li>
           <li><strong>Motion character</strong> — CALM / STANDARD / ALIVE scales every animation's energy; REDUCED MOTION strips the theatre and keeps each state legible. <strong>State energy</strong> tunes each of the five states on its own.</li>
         </ul>
+        <h3>Check it</h3>
+        <p class="help-lead"><a class="helplink" href="tests.html">Run the self test</a> — every check runs against the real modules: shape, validation, the 85% ceiling, the pack round trip, presets, stills and the EVIL palette.</p>
         <h3>Get it out</h3>
         <p class="help-lead">Star variants in the Library, then open <strong>Export</strong>. The pack ships every starred variant — or the whole library when nothing is starred, and says so in its header. Import a pack back in the same shape to round-trip it.</p>
       </div>
@@ -561,13 +570,13 @@
 
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
-<script src="src/palette.js?v=20"></script>
-<script src="src/scene.js?v=20"></script>
-<script src="src/config.js?v=20"></script>
-<script src="src/orb.js?v=20"></script>
-<script src="src/library.js?v=20"></script>
-<script src="src/compare.js?v=20"></script>
-<script src="src/export.js?v=20"></script>
-<script src="src/app.js?v=20"></script>
+<script src="src/palette.js?v=23"></script>
+<script src="src/scene.js?v=23"></script>
+<script src="src/config.js?v=23"></script>
+<script src="src/orb.js?v=23"></script>
+<script src="src/library.js?v=23"></script>
+<script src="src/compare.js?v=23"></script>
+<script src="src/export.js?v=23"></script>
+<script src="src/app.js?v=23"></script>
 </body>
 </html>

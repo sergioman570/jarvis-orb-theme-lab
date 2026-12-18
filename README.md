@@ -138,6 +138,7 @@ Import validates every field against these ranges. A malformed file is rejected 
 | `Esc` | Close the expand view or the help card |
 | `?` | This list |
 | `⌘Z` | Undo the last bench change (slider drags collapse to one step) |
+| `⇧⌘Z` | Redo what you undid |
 | `Space` | Auto-cycle the five states |
 | `[` `]` | Step to the previous or next state |
 

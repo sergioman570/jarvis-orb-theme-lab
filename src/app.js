@@ -33,6 +33,7 @@
   var dirty = false;
   var DRAFT_KEY = 'jarvis.orb.theme.lab.draft.v1';
   var undoStack = [];
+  var redoStack = [];
   var UNDO_MAX = 80;
   var draftTimer = null;
   var perfChecked = false;
@@ -63,6 +64,8 @@
   function updateUndoBtn() {
     var b = $('undoBtn');
     if (b) b.disabled = undoStack.length === 0;
+    var r = $('redoBtn');
+    if (r) r.disabled = redoStack.length === 0;
   }
 
   var lastUndoAt = 0, lastUndoPath = null;
@@ -74,6 +77,7 @@
     if (path && path === lastUndoPath && now - lastUndoAt < 700) { lastUndoAt = now; return; }
     undoStack.push(JSON.stringify(current));
     if (undoStack.length > UNDO_MAX) undoStack.shift();
+    redoStack.length = 0;                 // a new change clears the redo trail
     lastUndoAt = now;
     lastUndoPath = path || null;
     updateUndoBtn();
@@ -82,11 +86,25 @@
   function undo() {
     if (!undoStack.length) { toast('Nothing to undo.', 'err'); return; }
     lastUndoAt = 0; lastUndoPath = null;
+    redoStack.push(JSON.stringify(current));
+    if (redoStack.length > UNDO_MAX) redoStack.shift();
     var prev = JSON.parse(undoStack.pop());
     var keepName = current.name;
     current = Config.normalize(prev);
     current.name = keepName;
     adoptConfig(current, 'Undone.');
+    updateUndoBtn();
+  }
+
+  function redo() {
+    if (!redoStack.length) { toast('Nothing to redo.', 'err'); return; }
+    var next = JSON.parse(redoStack.pop());
+    undoStack.push(JSON.stringify(current));
+    if (undoStack.length > UNDO_MAX) undoStack.shift();
+    var keepName = current.name;
+    current = Config.normalize(next);
+    current.name = keepName;
+    adoptConfig(current, 'Redone.');
   }
 
   /* put a config on the bench and refresh everything that reads it */
@@ -653,7 +671,6 @@
 
     var stateTag = document.createElement('span');
     stateTag.className = 'card-state';
-    stateTag.textContent = 'idle · live';
     thumb.appendChild(stateTag);
 
     var body = document.createElement('div');
@@ -757,7 +774,10 @@
     scene.set(v.scene.type, v.scene.density, v.mode);
     var orb = new Orb(canvas, { scale: 0.34, simple: true });
     orb.setConfig(Config.normalize(v));
-    orb.setState('idle');
+    /* the miniature shows the state the variant was saved in */
+    var savedState = Config.STATE_NAMES[v.savedState] ? v.savedState : 'idle';
+    orb.setState(savedState);
+    stateTag.textContent = savedState + ' · live';
     orb.sceneRef = scene;
     cardOrbs.push(orb);
     card._orb = orb;
@@ -1232,6 +1252,7 @@
 
     /* ── undo ── */
     $('undoBtn').addEventListener('click', undo);
+    $('redoBtn').addEventListener('click', redo);
 
     /* ── help ── */
     $('helpBtn').addEventListener('click', openHelp);
@@ -1564,7 +1585,7 @@
         var tg = (e.target.tagName || '').toLowerCase();
         if (tg === 'input' || tg === 'textarea') return;
         e.preventDefault();
-        undo();
+        if (e.shiftKey) redo(); else undo();
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en" data-mode="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>JARVIS ORB THEME LAB — Self Test</title>
+<link rel="stylesheet" href="styles.css?v=22">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  body { overflow: auto; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 22px 60px; }
+  .suite { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
+  .t { display: grid; grid-template-columns: 42px 1fr; gap: 10px; align-items: start;
+       padding: 9px 12px; border-radius: 8px; background: var(--panel-2);
+       border: 1px solid var(--line-soft); font-size: 12px; }
+  .t .st { font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .1em; padding-top: 2px; }
+  .t.pass .st { color: var(--accent); }
+  .t.fail .st { color: #FF5C4D; }
+  .t.fail { border-color: #5A2320; }
+  .t .why { display: block; margin-top: 3px; color: var(--muted-2); font-family: var(--mono); font-size: 9.5px; }
+  .sum { margin-top: 20px; font-family: var(--mono); font-size: 12px; letter-spacing: .1em; }
+  .sum.ok { color: var(--accent); }
+  .sum.bad { color: #FF5C4D; }
+  a.back { color: var(--accent); font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-decoration: none; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"><canvas id="brandOrb" width="72" height="72"></canvas></span>
+    <div class="brand-text">
+      <h1>SELF TEST</h1>
+      <p>THEME PACK CONTRACT<span class="dot">·</span><span id="suiteCount">RUNNING</span></p>
+    </div>
+  </div>
+  <a class="back" href="index.html">← BACK TO THE LAB</a>
+</header>
+
+<main>
+  <h2>Format contract</h2>
+  <p class="sub">Every check below runs against the real modules — the same <code>Config</code>, <code>Exporter</code> and <code>Orb</code> the lab uses. A red line is a real failure.</p>
+  <div class="suite" id="suite"></div>
+  <p class="sum" id="sum"></p>
+</main>
+
+<script src="src/palette.js?v=22"></script>
+<script src="src/scene.js?v=22"></script>
+<script src="src/config.js?v=22"></script>
+<script src="src/orb.js?v=22"></script>
+<script src="src/export.js?v=22"></script>
+<script>
+(function () {
+  'use strict';
+  var results = [];
+  function check(name, fn) {
+    try {
+      var detail = fn();
+      results.push({ name: name, ok: true, detail: detail || '' });
+    } catch (e) {
+      results.push({ name: name, ok: false, detail: String(e && e.message || e) });
+    }
+  }
+  function assert(cond, msg) { if (!cond) throw new Error(msg); }
+
+  var SHAPE = ['name', 'mode', 'rings', 'core', 'glow', 'scene', 'motion'];
+  var RING_KEYS = ['count', 'segments', 'pattern', 'speed', 'direction', 'perRing'];
+
+  check('house default validates', function () {
+    var r = Config.validate(Config.houseDefault());
+    assert(r.ok, r.errors.join('; '));
+    return 'ok';
+  });
+
+  check('pack record keeps the required shape', function () {
+    var rec = Config.toPackRecord(Config.houseDefault());
+    SHAPE.forEach(function (k) { assert(k in rec, 'missing ' + k); });
+    RING_KEYS.forEach(function (k) { assert(k in rec.rings, 'missing rings.' + k); });
+    assert(!('starred' in rec) && !('preset' in rec), 'lab bookkeeping leaked');
+    return Object.keys(rec).join(', ');
+  });
+
+  check('pack round-trips through JSON', function () {
+    var v = Config.houseDefault();
+    var pack = Exporter.buildPack([v], 'self test');
+    var res = Exporter.parsePack(JSON.stringify(pack));
+    assert(res.ok, (res.errors || []).join('; '));
+    assert(res.variants.length === 1, 'wrong count');
+    assert(JSON.stringify(Config.toPackRecord(res.variants[0])) === JSON.stringify(Config.toPackRecord(v)), 'record changed on the round trip');
+    return res.variants.length + ' variant, ' + JSON.stringify(pack).length + ' bytes';
+  });
+
+  check('all house presets are valid and ship', function () {
+    var ps = Config.presets();
+    assert(ps.length >= 12, 'only ' + ps.length + ' presets');
+    var required = ['House Default', 'EVIL Default', 'Minimal Ring', 'Tick Scale', 'Starfield Calm', 'Hex Reactor', 'Broken Arc'];
+    var names = ps.map(function (p) { return p.name; });
+    required.forEach(function (n) { assert(names.indexOf(n) >= 0, 'missing preset ' + n); });
+    ps.forEach(function (p) {
+      var r = Config.validate(p);
+      assert(r.ok, p.name + ': ' + r.errors.join('; '));
+      var res = Exporter.parsePack(JSON.stringify(Exporter.buildPack([p], 'self test')));
+      assert(res.ok, p.name + ' failed the pack round trip');
+    });
+    return ps.length + ' presets, all valid';
+  });
+
+  check('brightness ceiling is 85% of full white', function () {
+    var ok = Config.houseDefault();
+    ok.core.brightness = 0.85;
+    assert(Config.validate(ok).ok, '0.85 should pass');
+    var over = Config.houseDefault();
+    over.core.brightness = 0.9;
+    var r = Config.validate(over);
+    assert(!r.ok, '0.9 should be rejected');
+    assert(/0\.85/.test(r.errors.join(' ')), 'error should name the ceiling');
+    var norm = Config.normalize({ core: { brightness: 0.99 } });
+    assert(norm.core.brightness === 0.85, 'normalize should clamp to 0.85');
+    return '0.15–0.85, rejected above';
+  });
+
+  check('a malformed pack is rejected whole', function () {
+    var bad = Exporter.buildPack([Config.houseDefault(), Config.houseDefault()], 'self test');
+    delete bad.variants[1].rings.segments;
+    bad.variants[1].rings.pattern = 'nope';
+    var r = Exporter.parsePack(JSON.stringify(bad));
+    assert(!r.ok, 'should fail');
+    assert(r.errors.length === 2, 'expected 2 errors, got ' + r.errors.length);
+    assert(!('variants' in r), 'must not half-load');
+    return r.errors.length + ' problems listed';
+  });
+
+  check('a missing field and a bad value are both listed', function () {
+    var bad = Exporter.buildPack([Config.houseDefault(), Config.houseDefault()], 'self test');
+    delete bad.variants[0].core.size;
+    bad.variants[1].core.brightness = 0.95;
+    var r = Exporter.parsePack(JSON.stringify(bad));
+    assert(!r.ok, 'should fail');
+    assert(r.errors.length === 2, 'expected both problems, got: ' + r.errors.join(' | '));
+    assert(/missing/.test(r.errors[0]), 'first should be the missing field');
+    assert(/0\.85/.test(r.errors[1]), 'second should name the ceiling');
+    return r.errors.length + ' problems listed together';
+  });
+
+  check('garbage is not a pack', function () {
+    assert(!Exporter.parsePack('{oops').ok, 'parse error should fail');
+    assert(!Exporter.parsePack('[]').ok, 'array should fail');
+    assert(!Exporter.parsePack('{"variants":"x"}').ok, 'non-array variants should fail');
+    return '3 rejects';
+  });
+
+  check('every enum value is accepted', function () {
+    var v = Config.houseDefault();
+    Config.PATTERNS.forEach(function (p) { v.rings.pattern = p; assert(Config.validate(v).ok, 'pattern ' + p); });
+    Config.CORE_STYLES.forEach(function (p) { v.core.style = p; assert(Config.validate(v).ok, 'core ' + p); });
+    Config.SCENES.forEach(function (p) { v.scene.type = p; assert(Config.validate(v).ok, 'scene ' + p); });
+    Config.CHARACTERS.forEach(function (p) { v.motion.character = p; assert(Config.validate(v).ok, 'character ' + p); });
+    return Config.PATTERNS.length + ' patterns · ' + Config.CORE_STYLES.length + ' cores · ' +
+      Config.SCENES.length + ' scenes · ' + Config.CHARACTERS.length + ' characters';
+  });
+
+  check('a still renders a real PNG plate', function () {
+    var cv = OrbStill(Config.houseDefault(), 'idle', 320, 320);
+    var d = cv.getContext('2d').getImageData(0, 0, 320, 320).data;
+    var lit = 0, cyan = 0;
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 2] > 60) lit++;
+      if (d[i + 2] > d[i] + 20) cyan++;
+    }
+    assert(lit > 2000, 'still is nearly blank (' + lit + ')');
+    assert(cyan > lit * 0.4, 'still is not in the NORMAL tint');
+    return lit + ' lit pixels, ' + cyan + ' cyan';
+  });
+
+  check('an EVIL still carries no cyan', function () {
+    var v = Config.houseDefault();
+    v.mode = 'evil';
+    var cv = OrbStill(v, 'working', 320, 320);
+    var d = cv.getContext('2d').getImageData(0, 0, 320, 320).data;
+    var cyan = 0, red = 0;
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 2] > d[i] + 22 && d[i + 2] > 70) cyan++;
+      if (d[i] > d[i + 2] + 30) red++;
+    }
+    assert(cyan === 0, cyan + ' cyan pixels in EVIL');
+    assert(red > 2000, 'EVIL still is not red (' + red + ')');
+    return red + ' red pixels, 0 cyan';
+  });
+
+  check('EVIL and NORMAL palettes do not share a colour', function () {
+    assert(Palette.NORMAL.accent !== Palette.EVIL.accent, 'same accent');
+    assert(Palette.EVIL.rgb.indexOf('255') === 0, 'EVIL accent should be red');
+    assert(Palette.NORMAL.rgb.indexOf('0') === 0, 'NORMAL accent should be cyan');
+    return Palette.NORMAL.accent + ' · ' + Palette.EVIL.accent;
+  });
+
+  var host = document.getElementById('suite');
+  var failed = 0, html = '';
+  results.forEach(function (r) {
+    if (!r.ok) failed++;
+    html += '<div class="t ' + (r.ok ? 'pass' : 'fail') + '"><span class="st">' +
+      (r.ok ? 'PASS' : 'FAIL') + '</span><span>' + r.name +
+      (r.detail ? '<span class="why">' + String(r.detail).replace(/[&<>]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c];
+      }) + '</span>' : '') + '</span></div>';
+  });
+  host.innerHTML = html;
+  var sum = document.getElementById('sum');
+  sum.className = 'sum ' + (failed ? 'bad' : 'ok');
+  sum.textContent = failed
+    ? failed + ' of ' + results.length + ' checks failed'
+    : 'All ' + results.length + ' checks pass';
+  document.getElementById('suiteCount').textContent = failed ? failed + ' FAILED' : 'ALL PASS';
+  console.log('[self-test] ' + results.length + ' checks, ' + failed + ' failed');
+
+  /* the orb in the header is alive here too */
+  var brand = new Orb(document.getElementById('brandOrb'), { scale: 0.16, simple: true });
+  brand.setConfig(Config.houseDefault());
+  brand.setState('idle');
+  brand.start();
+})();
+</script>
+</body>
+</html>
