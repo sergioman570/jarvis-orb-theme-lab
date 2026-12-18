@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>JARVIS ORB THEME LAB</title>
 <meta name="description" content="A curation surface for the JARVIS orb — compose reactor variants, score them against the five motion states, and export a theme pack.">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=10">
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
@@ -34,6 +34,8 @@
     <span class="mode-track" aria-hidden="true"><span class="mode-knob"></span></span>
     <span class="mode-label" id="modeLabel">NORMAL</span>
   </button>
+
+  <button class="help-btn" id="helpBtn" aria-label="Help and keyboard shortcuts" title="Help · shortcuts (?)">?</button>
 </header>
 
 <main>
@@ -56,10 +58,12 @@
                 <span class="stage-name" id="stageName">House Default</span>
               </div>
               <div class="scene-pills" id="stageScenePills" role="group" aria-label="Background scene">
-                <button data-scene="grid" class="is-active">Grid</button>
-                <button data-scene="hex">Hex</button>
-                <button data-scene="stars">Stars</button>
-                <button data-scene="plain">Plain</button>
+                <button data-scene="grid" class="is-active" title="Grid">Grid</button>
+                <button data-scene="hex" title="Hex">Hex</button>
+                <button data-scene="stars" title="Stars">Stars</button>
+                <button data-scene="rings" title="Rings">Rings</button>
+                <button data-scene="hud" title="HUD">HUD</button>
+                <button data-scene="plain" title="Plain">Plain</button>
               </div>
             </div>
 
@@ -79,6 +83,7 @@
           </div>
 
           <div class="phone-col">
+            <div class="panel-label">Phone</div>
             <div class="phone-shell">
               <div class="phone-notch" aria-hidden="true"></div>
               <div class="phone" id="phoneWrap">
@@ -101,8 +106,11 @@
             Every control below lands instantly — there is no apply step.
           </div>
           <div class="quick-actions">
+            <button class="btn btn-ghost btn-sm" id="randomBtn" title="Randomise within the kit (R)">RANDOM</button>
+            <button class="btn btn-ghost btn-sm" id="lightboxBtn" title="Full-screen the orb (F)">EXPAND</button>
+            <button class="btn btn-ghost btn-sm" id="linkBtn" title="Copy a link that reopens this composition">LINK</button>
             <div class="save-inline">
-              <input id="quickName" type="text" maxlength="42" placeholder="Variant 01" aria-label="New variant name">
+              <input id="quickName" class="txt" type="text" maxlength="42" placeholder="Variant 01" aria-label="New variant name">
               <button class="btn btn-accent" id="quickSave">SAVE VARIANT</button>
             </div>
           </div>
@@ -113,6 +121,7 @@
       <aside class="bench" aria-label="Parts bench">
         <div class="bench-head">
           <h2>Parts bench</h2>
+          <button class="btn btn-ghost btn-sm" id="undoBtn" title="Undo the last bench change (⌘Z)" disabled>UNDO</button>
           <button class="btn btn-ghost btn-sm" id="resetBtn" title="Restore the locked kit look">RESET TO HOUSE DEFAULT</button>
         </div>
 
@@ -132,13 +141,17 @@
                 <input id="segments" type="range" data-bind="rings.segments" data-kind="int" min="6" max="96" step="1">
               </div>
               <div class="field">
-                <label class="flabel" for="pattern">Arc pattern</label>
-                <select id="pattern" class="sel" data-bind="rings.pattern">
-                  <option value="full">Full — closed circles</option>
-                  <option value="broken">Broken — gapped arcs</option>
-                  <option value="tickscale">Tick scale — fine gauge marks</option>
-                  <option value="double">Double — twin offset lines</option>
-                </select>
+                <label class="flabel">Arc pattern</label>
+                <div class="pattern-grid" id="patternGrid" role="radiogroup" aria-label="Arc pattern">
+                  <button data-val="full" role="radio"><span class="sw sw-full"></span>Full</button>
+                  <button data-val="broken" role="radio"><span class="sw sw-broken"></span>Broken</button>
+                  <button data-val="tickscale" role="radio"><span class="sw sw-tickscale"></span>Tick scale</button>
+                  <button data-val="double" role="radio"><span class="sw sw-double"></span>Double</button>
+                  <button data-val="scatter" role="radio"><span class="sw sw-scatter"></span>Scatter</button>
+                  <button data-val="dots" role="radio"><span class="sw sw-dots"></span>Dots</button>
+                  <button data-val="sweep" role="radio"><span class="sw sw-sweep"></span>Sweep</button>
+                </div>
+                <input type="hidden" id="pattern" data-bind="rings.pattern">
               </div>
               <div class="field">
                 <label class="flabel" for="spin">Spin rate <span class="val" data-val="rings.speed">1.00×</span></label>
@@ -156,11 +169,16 @@
             <div class="group-body">
               <div class="field">
                 <label class="flabel">Core style</label>
-                <div class="seg seg-2" data-bind="core.style">
+                <div class="seg seg-3" data-bind="core.style">
                   <button data-val="solid">Solid glow</button>
                   <button data-val="reactor">Reactor</button>
                   <button data-val="pulsing">Pulsing</button>
                   <button data-val="point">Bright point</button>
+                  <button data-val="twin">Twin</button>
+                  <button data-val="caged">Caged</button>
+                  <button data-val="sun">Corona</button>
+                  <button data-val="void">Void</button>
+                  <button data-val="fracture">Fracture</button>
                 </div>
               </div>
               <div class="field">
@@ -198,11 +216,16 @@
             <div class="group-body">
               <div class="field">
                 <label class="flabel">Background</label>
-                <div class="seg seg-2" data-bind="scene.type">
-                  <button data-val="grid">Grid</button>
-                  <button data-val="hex">Hex</button>
-                  <button data-val="stars">Stars</button>
-                  <button data-val="plain">Plain navy</button>
+                <div class="scene-grid" id="sceneGrid" role="radiogroup" aria-label="Background">
+                  <button data-val="grid" role="radio"><i class="sc sc-grid"></i>Grid</button>
+                  <button data-val="hex" role="radio"><i class="sc sc-hex"></i>Hex</button>
+                  <button data-val="stars" role="radio"><i class="sc sc-stars"></i>Stars</button>
+                  <button data-val="rings" role="radio"><i class="sc sc-rings"></i>Rings</button>
+                  <button data-val="circuit" role="radio"><i class="sc sc-circuit"></i>Circuit</button>
+                  <button data-val="topo" role="radio"><i class="sc sc-topo"></i>Topo</button>
+                  <button data-val="hud" role="radio"><i class="sc sc-hud"></i>HUD</button>
+                  <button data-val="plain" role="radio"><i class="sc sc-plain"></i>Plain</button>
+                  <button data-val="void" role="radio"><i class="sc sc-void"></i>Void</button>
                 </div>
               </div>
               <div class="field">
@@ -246,11 +269,20 @@
             </div>
           </section>
 
+          <section class="group">
+            <button class="group-head" aria-expanded="true"><span>State energy</span><span class="group-chev">−</span></button>
+            <div class="group-body">
+              <p class="fhelp">How much of a voice each of the five states gets. <span class="lock">1.00×</span> is the locked kit.</p>
+              <div class="state-sliders" id="stateSliders"></div>
+            </div>
+          </section>
+
           <section class="group group-save">
             <div class="field">
               <label class="flabel" for="benchName">Save this composition</label>
               <input id="benchName" class="txt" type="text" maxlength="42" placeholder="Variant 01" aria-label="Variant name">
               <button class="btn btn-accent btn-block" id="benchSave">SAVE VARIANT</button>
+              <button class="btn btn-ghost btn-block" id="saveStarBtn">SAVE &amp; STAR</button>
               <p class="fhelp">Stars and saved variants survive reloads in this browser.</p>
             </div>
           </section>
@@ -282,7 +314,19 @@
         <button class="chip" data-filter="normal">Normal <i id="cNormal">0</i></button>
         <button class="chip" data-filter="evil">Evil <i id="cEvil">0</i></button>
       </div>
-      <p class="lib-hint" id="libHint"></p>
+      <div class="lib-right">
+        <label class="sort-label">Sort
+          <select id="libSort" class="sel sel-sm" aria-label="Sort variants">
+            <option value="default">Library order</option>
+            <option value="name">Name A–Z</option>
+            <option value="starred">Starred first</option>
+            <option value="mode">NORMAL first</option>
+            <option value="energy">Energy</option>
+            <option value="newest">Newest first</option>
+          </select>
+        </label>
+        <p class="lib-hint" id="libHint"></p>
+      </div>
     </div>
 
     <div class="lib-grid" id="libGrid"></div>
@@ -371,6 +415,7 @@
     <div class="cmp-verdict">
       <p id="cmpVerdict">Pick two variants to begin. Both orbs are live — judge the motion, not the still.</p>
       <div class="cmp-verdict-actions">
+        <button class="btn btn-ghost" id="cmpRandom">PICK A PAIR</button>
         <button class="btn btn-ghost" id="cmpSwap">SWAP SIDES</button>
         <button class="btn btn-accent" id="cmpStarBoth">STAR BOTH</button>
       </div>
@@ -400,6 +445,8 @@
         </div>
         <p class="panel-note" id="scopeNote"></p>
         <div class="export-list" id="exportList"></div>
+        <button class="btn btn-ghost btn-block" id="previewPackBtn" aria-expanded="false">PREVIEW THE PACK JSON</button>
+        <pre class="code pack-preview" id="packPreview" hidden></pre>
       </div>
 
       <div class="panel">
@@ -420,15 +467,67 @@
 
 </main>
 
+<div class="helpbox" id="helpbox" hidden role="dialog" aria-modal="true" aria-label="Help and shortcuts">
+  <div class="help-card">
+    <button class="help-close" id="helpClose" aria-label="Close help">✕</button>
+    <h2>JARVIS ORB THEME LAB</h2>
+    <p class="help-lead">A curation surface for the reactor core of JARVIS. Compose a variant, score it against the five motion states, star what you love, and hand the theme pack to the production orb.</p>
+
+    <div class="help-cols">
+      <div>
+        <h3>Keys</h3>
+        <dl class="keys">
+          <dt><kbd>1</kbd>–<kbd>5</kbd></dt><dd>Idle · Listening · Thinking · Speaking · Working</dd>
+          <dt><kbd>E</kbd> / <kbd>N</kbd></dt><dd>Flip to EVIL · back to NORMAL (the whole lab turns)</dd>
+          <dt><kbd>R</kbd></dt><dd>Randomise inside the kit</dd>
+          <dt><kbd>F</kbd></dt><dd>Expand the orb full-screen</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Close the expand view or this card</dd>
+          <dt><kbd>⌘Z</kbd></dt><dd>Undo the last bench change</dd>
+          <dt><kbd>Space</kbd></dt><dd>Auto-cycle the five states</dd>
+          <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Step to the previous or next state</dd>
+        </dl>
+      </div>
+      <div>
+        <h3>The kit</h3>
+        <ul class="help-list">
+          <li><strong>Rings</strong> — concentric segmented rails. Segment count 6–96, 1–4 rings, seven arc patterns, per-ring speed and direction.</li>
+          <li><strong>Core</strong> — nine core styles from solid glow to corona. Brightness is hard-capped at 85% of full white.</li>
+          <li><strong>Glow &amp; light</strong> — bloom reach, intensity, and the lit-edge strength that marks what is alive.</li>
+          <li><strong>Scene</strong> — nine background families behind the orb, painted once per change, never per frame.</li>
+          <li><strong>Motion character</strong> — CALM / STANDARD / ALIVE scales every animation's energy; REDUCED MOTION strips the theatre and keeps each state legible. <strong>State energy</strong> tunes each of the five states on its own.</li>
+        </ul>
+        <h3>Get it out</h3>
+        <p class="help-lead">Star variants in the Library, then open <strong>Export</strong>. The pack ships every starred variant — or the whole library when nothing is starred, and says so in its header. Import a pack back in the same shape to round-trip it.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" hidden aria-label="Full-screen orb">
+  <button class="lightbox-close" id="lightboxClose" aria-label="Close">✕</button>
+  <canvas class="orb-canvas" id="lightboxOrb"></canvas>
+  <div class="lightbox-hud">
+    <span class="tag tag-mode" id="lightboxTag">NORMAL</span>
+    <span class="lightbox-name" id="lightboxName">House Default</span>
+    <div class="lightbox-states" id="lightboxStates">
+      <button data-state="idle" class="is-active">Idle</button>
+      <button data-state="listening">Listening</button>
+      <button data-state="thinking">Thinking</button>
+      <button data-state="speaking">Speaking</button>
+      <button data-state="working">Working</button>
+    </div>
+  </div>
+</div>
+
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
-<script src="src/palette.js"></script>
-<script src="src/scene.js"></script>
-<script src="src/config.js"></script>
-<script src="src/orb.js"></script>
-<script src="src/library.js"></script>
-<script src="src/compare.js"></script>
-<script src="src/export.js"></script>
-<script src="src/app.js"></script>
+<script src="src/palette.js?v=10"></script>
+<script src="src/scene.js?v=10"></script>
+<script src="src/config.js?v=10"></script>
+<script src="src/orb.js?v=10"></script>
+<script src="src/library.js?v=10"></script>
+<script src="src/compare.js?v=10"></script>
+<script src="src/export.js?v=10"></script>
+<script src="src/app.js?v=10"></script>
 </body>
 </html>

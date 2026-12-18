@@ -24,6 +24,129 @@
   var cardObserver = null;
   var busy = false;
   var scopeAll = false;
+  var sortMode = 'default';
+  var lightboxOrb = null;
+  var lightboxOpen = false;
+  var helpOpen = false;
+
+  var dirty = false;
+  var DRAFT_KEY = 'jarvis.orb.theme.lab.draft.v1';
+  var undoStack = [];
+  var UNDO_MAX = 80;
+  var draftTimer = null;
+  var perfChecked = false;
+
+  /* ═══════════════ persistence: the bench draft ═══════════════ */
+  function scheduleDraft() {
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = setTimeout(function () {
+      draftTimer = null;
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(Config.normalize(current)));
+      } catch (e) { /* storage blocked: the lab still works, it just forgets */ }
+    }, 400);
+  }
+
+  function readDraft() {
+    try {
+      var raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      var check = Config.validate(parsed);
+      if (!check.ok) return null;
+      return Config.normalize(parsed);
+    } catch (e) { return null; }
+  }
+
+  /* ═══════════════ undo ═══════════════ */
+  function updateUndoBtn() {
+    var b = $('undoBtn');
+    if (b) b.disabled = undoStack.length === 0;
+  }
+
+  var lastUndoAt = 0, lastUndoPath = null;
+
+  function pushUndo(path) {
+    dirty = true;
+    var now = Date.now();
+    /* a drag is one gesture, not eighty edits */
+    if (path && path === lastUndoPath && now - lastUndoAt < 700) { lastUndoAt = now; return; }
+    undoStack.push(JSON.stringify(current));
+    if (undoStack.length > UNDO_MAX) undoStack.shift();
+    lastUndoAt = now;
+    lastUndoPath = path || null;
+    updateUndoBtn();
+  }
+
+  function undo() {
+    if (!undoStack.length) { toast('Nothing to undo.', 'err'); return; }
+    lastUndoAt = 0; lastUndoPath = null;
+    var prev = JSON.parse(undoStack.pop());
+    var keepName = current.name;
+    current = Config.normalize(prev);
+    current.name = keepName;
+    adoptConfig(current, 'Undone.');
+  }
+
+  /* put a config on the bench and refresh everything that reads it */
+  function adoptConfig(cfg, note) {
+    current = cfg;
+    dirty = false;
+    mode = current.mode;
+    document.documentElement.setAttribute('data-mode', mode);
+    $('modeLabel').textContent = mode === 'evil' ? 'EVIL' : 'NORMAL';
+    $('brandSub').textContent = mode === 'evil' ? 'EVIL LIGHT' : 'NORMAL LIGHT';
+    $('modeSwitch').setAttribute('aria-pressed', mode === 'evil' ? 'true' : 'false');
+    $$('[data-bind="mode"] button').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.val === mode);
+    });
+    if (brandOrb) {
+      var bc = Config.houseDefault();
+      bc.mode = mode;
+      brandOrb.setConfig(bc);
+    }
+    refreshControlReadouts();
+    applyOrb();
+    refreshExportList();
+    if (cmp) { cmp.refreshSelects(); cmp.render(); }
+    scheduleDraft();
+    if (note) toast(note);
+  }
+
+  /* ═══════════════ share link ═══════════════ */
+  function encodeShare(variant) {
+    var json = JSON.stringify(Config.toPackRecord(variant));
+    return btoa(unescape(encodeURIComponent(json))).replace(/=+$/, '');
+  }
+
+  function decodeShare(str) {
+    try {
+      var json = decodeURIComponent(escape(atob(str)));
+      var parsed = JSON.parse(json);
+      var res = Config.validate(parsed);
+      if (!res.ok) return { ok: false, errors: res.errors };
+      return { ok: true, variant: Config.normalize(parsed) };
+    } catch (e) {
+      return { ok: false, errors: ['The link could not be read: ' + e.message] };
+    }
+  }
+
+  function copyText(text, okMsg) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) toast(okMsg); else toast('Could not reach the clipboard — the text is in the console.', 'err') || console.log(text);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, fallback);
+    } else fallback();
+  }
 
   /* ═══════════════ toasts ═══════════════ */
   function toast(msg, kind) {
@@ -43,6 +166,7 @@
     opts = opts || {};
     var prev = mode;
     mode = next === 'evil' ? 'evil' : 'normal';
+    if (prev !== mode && !opts.silent && current) pushUndo('mode');
     document.documentElement.setAttribute('data-mode', mode);
     $('modeLabel').textContent = mode === 'evil' ? 'EVIL' : 'NORMAL';
     $('brandSub').textContent = mode === 'evil' ? 'EVIL LIGHT' : 'NORMAL LIGHT';
@@ -71,6 +195,7 @@
       toast(mode === 'evil' ? 'EVIL lighting — black and red across the whole lab.' : 'NORMAL lighting restored — cyan on navy.');
     }
     refreshExportList();
+    scheduleDraft();
     if (cmp) cmp.render();
   }
 
@@ -92,14 +217,28 @@
     });
     $('stageModeTag').textContent = current.mode === 'evil' ? 'EVIL' : 'NORMAL';
     $('stageModeTag').classList.toggle('tag-evil', current.mode === 'evil');
-    $('stageName').textContent = currentId && lib.get(currentId) ? lib.get(currentId).name : (current.name || 'Untitled composition');
+    var baseName = currentId && lib.get(currentId) ? lib.get(currentId).name : (current.name || 'Untitled composition');
+    var displayName = baseName + (dirty ? ' · edited' : '');
+    $('stageName').textContent = displayName;
     $('phoneStateName').textContent = Config.STATE_NAMES[state] || 'Idle';
+
+    if (lightboxOrb && lightboxOpen) {
+      lightboxOrb.setConfig(current);
+      lightboxOrb.setState(state);
+      $('lightboxName').textContent = displayName;
+      $('lightboxTag').textContent = current.mode === 'evil' ? 'EVIL' : 'NORMAL';
+      $('lightboxTag').classList.toggle('tag-evil', current.mode === 'evil');
+      $$('#lightboxStates button').forEach(function (x) {
+        x.classList.toggle('is-active', x.dataset.state === state);
+      });
+    }
   }
 
   function setState(next) {
     state = next;
     $$('#stateSeg button').forEach(function (b) {
       b.classList.toggle('is-active', b.dataset.state === next);
+      b.setAttribute('aria-pressed', b.dataset.state === next ? 'true' : 'false');
     });
     $$('#cmpStateSeg button').forEach(function (b) {
       b.classList.toggle('is-active', b.dataset.state === next);
@@ -176,7 +315,50 @@
       sw.setAttribute('aria-checked', on ? 'true' : 'false');
     });
 
+    /* the pattern + scene swatch grids are radio groups, not <select>s */
+    $$('#patternGrid button').forEach(function (b) {
+      var on = b.dataset.val === current.rings.pattern;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+    $$('#sceneGrid button').forEach(function (b) {
+      var on = b.dataset.val === current.scene.type;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.tabIndex = on ? 0 : -1;
+    });
+
     buildRingRows();
+    syncStateSliders();
+  }
+
+  function buildStateSliders() {
+    var host = $('stateSliders');
+    if (!host || host.children.length) return;
+    host.innerHTML = '';
+    Config.STATE_KEYS.forEach(function (k) {
+      var row = document.createElement('div');
+      row.className = 'state-row';
+      row.innerHTML =
+        '<label for="se-' + k + '">' + Config.STATE_NAMES[k] + '</label>' +
+        '<input id="se-' + k + '" type="range" min="0" max="2" step="0.05" data-state-e="' + k + '" aria-label="' + Config.STATE_NAMES[k] + ' energy">' +
+        '<span class="sval" data-sval="' + k + '">1.00×</span>';
+      host.appendChild(row);
+    });
+  }
+
+  function syncStateSliders() {
+    buildStateSliders();
+    Config.STATE_KEYS.forEach(function (k) {
+      var inp = document.querySelector('[data-state-e="' + k + '"]');
+      if (!inp) return;
+      var val = current.motion.energy[k];
+      inp.value = val;
+      paintRange(inp);
+      var out = document.querySelector('[data-sval="' + k + '"]');
+      if (out) out.textContent = Number(val).toFixed(2) + '×';
+    });
   }
 
   function setValue(path, raw, kind) {
@@ -191,6 +373,8 @@
       val = Math.max(lim[0], Math.min(lim[1], isFinite(n) ? n : lim[0]));
     }
     if (path === 'core.brightness') val = Math.min(Config.BRIGHTNESS_CEILING, val);
+    if (getPath(current, path) === val) return;
+    pushUndo(path);
     setPath(current, path, val);
 
     /* rings.speed / rings.direction are the globals that seed every ring */
@@ -209,6 +393,7 @@
     applyOrb();
     syncField(path);
     if (path === 'rings.speed' || path === 'rings.direction') { refreshControlReadouts(); }
+    scheduleDraft();
   }
 
   /* update only the widgets bound to one path (keeps drag buttery) */
@@ -232,6 +417,22 @@
       sw.classList.toggle('is-on', on);
       sw.setAttribute('aria-checked', on ? 'true' : 'false');
     });
+    if (path === 'rings.pattern') {
+      $$('#patternGrid button').forEach(function (b) {
+        var on = b.dataset.val === current.rings.pattern;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+      });
+    }
+    if (path === 'scene.type') {
+      $$('#sceneGrid button').forEach(function (b) {
+        var on = b.dataset.val === current.scene.type;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.tabIndex = on ? 0 : -1;
+      });
+    }
   }
 
   /* ── per-ring rows ──────────────────────────────────────── */
@@ -310,6 +511,8 @@
       return true;
     });
 
+    list = sortVariants(list, sortMode);
+
     grid.innerHTML = '';
     $('libEmpty').hidden = items.length > 0;
     list.forEach(function (v) {
@@ -326,6 +529,46 @@
     }
 
     observeCards();
+  }
+
+  var ENERGY_RANK = { calm: 0, standard: 1, alive: 2 };
+
+  function sortVariants(list, mode) {
+    var out = list.slice();
+    switch (mode) {
+      case 'name':
+        out.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); });
+        break;
+      case 'starred':
+        out.sort(function (a, b) {
+          if (a.starred !== b.starred) return a.starred ? -1 : 1;
+          return a.name.localeCompare(b.name, undefined, { numeric: true });
+        });
+        break;
+      case 'mode':
+        out.sort(function (a, b) {
+          if (a.mode !== b.mode) return a.mode === 'evil' ? 1 : -1;
+          return a.name.localeCompare(b.name, undefined, { numeric: true });
+        });
+        break;
+      case 'energy':
+        out.sort(function (a, b) {
+          var d = (ENERGY_RANK[b.motion.character] || 0) - (ENERGY_RANK[a.motion.character] || 0);
+          if (d) return d;
+          return b.rings.speed - a.rings.speed;
+        });
+        break;
+      case 'newest':
+        /* presets keep their order; saved variants (added later) come first */
+        out.sort(function (a, b) {
+          if (a.preset !== b.preset) return a.preset ? 1 : -1;
+          return 0;
+        });
+        break;
+      default:
+        break;
+    }
+    return out;
   }
 
   function buildCard(v) {
@@ -489,6 +732,7 @@
     if (!v) return;
     current = Config.normalize(v);
     currentId = v.id;
+    dirty = false;
     current.name = v.name;
     mode = current.mode;
     document.documentElement.setAttribute('data-mode', mode);
@@ -543,11 +787,13 @@
   }
 
   /* ═══════════════ export screen ═══════════════ */
-  /* scopeAll is an explicit override: once Sam flips it on, the pack ships the
-     whole library whether or not anything is starred. The fallback below only
-     applies to the default "starred" scope. */
+  /* scopeAll ships the whole library. In the default scope, starred variants
+     ship; with nothing starred the pack falls back to the full library, and the
+     _about header and the note below both say so. */
   function packSelection() {
-    return scopeAll ? lib.all() : lib.starred();
+    if (scopeAll) return lib.all();
+    var starred = lib.starred();
+    return starred.length ? starred : lib.all();
   }
 
   function refreshExportList() {
@@ -575,7 +821,6 @@
     host.innerHTML = '';
     if (!sel.length) {
       host.innerHTML = '<p class="panel-note">The library is empty — restore the house presets or save a composition first.</p>';
-      return;
     }
     sel.forEach(function (v, i) {
       var row = document.createElement('div');
@@ -590,7 +835,8 @@
         '<span class="ebadges">' +
         '<span class="mini-tag' + (v.mode === 'evil' ? ' on' : '') + '">' + (v.mode === 'evil' ? 'EVIL' : 'NORMAL') + '</span>' +
         (v.starred ? '<span class="mini-tag on">★</span>' : '') +
-        '</span>';
+        '</span>' +
+        '<button class="clone" data-copy="' + i + '" title="Copy this variant as JSON">COPY</button>';
       host.appendChild(row);
     });
 
@@ -670,21 +916,23 @@
   }
 
   /* ═══════════════ save ═══════════════ */
-  function saveCurrent(nameInput) {
+  function saveCurrent(nameInput, starred) {
     var typed = (nameInput && nameInput.value || '').trim();
     var base = typed || current.name || OrbLibrary.nextDefaultName(lib.all());
     var unique = OrbLibrary.uniqueName(lib.all(), base);
-    var v = lib.add(current, { starred: false, state: state });
+    var v = lib.add(current, { starred: !!starred, state: state });
     lib.rename(v.id, unique);
     v.name = unique;
     currentId = v.id;
     current.name = unique;
+    dirty = false;
     if (nameInput) nameInput.value = '';
     applyOrb();
     renderLibrary();
     refreshExportList();
     if (cmp) { cmp.refreshSelects(); cmp.render(); }
-    toast('Saved as "' + unique + '". It is in the library now.');
+    toast(starred ? 'Saved and starred "' + unique + '" — it ships in the pack.'
+                  : 'Saved as "' + unique + '". It is in the library now.');
   }
 
   /* ═══════════════ wiring ═══════════════ */
@@ -765,7 +1013,9 @@
       var path = sw.dataset.bind;
       var fire = function () {
         var cur = !!getPath(current, path);
+        pushUndo(path);
         setPath(current, path, !cur);
+        scheduleDraft();
         applyOrb();
         syncField(path);
         toast(path === 'motion.reduced'
@@ -783,7 +1033,11 @@
       var t = e.target;
       if (t.matches('input[data-ring]')) {
         var i = parseInt(t.dataset.ring, 10);
-        current.rings.perRing[i].speed = Math.max(0.2, Math.min(3, parseFloat(t.value) || 1));
+        var nextSpeed = Math.max(0.2, Math.min(3, parseFloat(t.value) || 1));
+        if (current.rings.perRing[i].speed === nextSpeed) return;
+        pushUndo('ring' + i + '.speed');
+        current.rings.perRing[i].speed = nextSpeed;
+        scheduleDraft();
         paintRange(t);
         var out = $('ringRows').querySelector('[data-rval="' + i + '"]');
         if (out) out.textContent = current.rings.perRing[i].speed.toFixed(2) + '×';
@@ -794,10 +1048,102 @@
       var d = e.target.closest('[data-rdir]');
       if (!d) return;
       var i = parseInt(d.dataset.rdir, 10);
+      pushUndo('ring' + i + '.direction');
       current.rings.perRing[i].direction *= -1;
+      scheduleDraft();
       applyOrb();
       buildRingRows();
       toast('Ring ' + (i + 1) + ' now spins ' + (current.rings.perRing[i].direction === 1 ? 'clockwise' : 'counter-clockwise') + '.');
+    });
+
+    /* ── pattern swatch grid ── */
+    $$('#patternGrid button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        setValue('rings.pattern', b.dataset.val, 'str');
+        syncField('rings.pattern');
+      });
+    });
+
+    /* ── scene swatch grid (mirrors the stage pills) ── */
+    $$('#sceneGrid button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        setValue('scene.type', b.dataset.val, 'str');
+        syncField('scene.type');
+        applyOrb();
+      });
+    });
+
+    /* ── randomise within the kit ── */
+    $('randomBtn').addEventListener('click', function () { randomise(); });
+
+    /* ── lightbox ── */
+    $('lightboxBtn').addEventListener('click', openLightbox);
+    $('lightboxClose').addEventListener('click', closeLightbox);
+    $('lightbox').addEventListener('click', function (e) {
+      if (e.target === $('lightbox')) closeLightbox();
+    });
+    $$('#lightboxStates button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        setState(b.dataset.state);
+        $$('#lightboxStates button').forEach(function (x) {
+          x.classList.toggle('is-active', x === b);
+        });
+      });
+    });
+
+    /* ── library sort ── */
+    $('libSort').addEventListener('change', function () {
+      sortMode = this.value;
+      renderLibrary();
+      toast('Sorted by ' + this.options[this.selectedIndex].text.toLowerCase() + '.');
+    });
+
+    /* ── save & star ── */
+    $('saveStarBtn').addEventListener('click', function () {
+      saveCurrent($('benchName'), true);
+    });
+
+    /* ── undo ── */
+    $('undoBtn').addEventListener('click', undo);
+
+    /* ── help ── */
+    $('helpBtn').addEventListener('click', openHelp);
+    $('helpClose').addEventListener('click', closeHelp);
+    $('helpbox').addEventListener('click', function (e) {
+      if (e.target === $('helpbox')) closeHelp();
+    });
+
+    /* ── share link ── */
+    $('linkBtn').addEventListener('click', function () {
+      var code = encodeShare(current);
+      var base = location.href.split('#')[0];
+      var url = base + '#v=' + code;
+      history.replaceState(null, '', '#v=' + code);
+      copyText(url, 'Link copied — it reopens this composition exactly.');
+    });
+
+    /* ── per-state energy ── */
+    $('stateSliders').addEventListener('input', function (e) {
+      var t = e.target;
+      if (!t.matches('input[data-state-e]')) return;
+      var k = t.dataset.stateE;
+      var raw = parseFloat(t.value);
+      var val = isFinite(raw) ? Math.max(0, Math.min(2, raw)) : 1;
+      if (current.motion.energy[k] === val) return;
+      pushUndo();
+      current.motion.energy[k] = val;
+      paintRange(t);
+      var out = document.querySelector('[data-sval="' + k + '"]');
+      if (out) out.textContent = val.toFixed(2) + '×';
+      applyOrb();
+      scheduleDraft();
+    });
+    $('stateSliders').addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t.matches('input[data-state-e]')) return;
+      toast(Config.STATE_NAMES[t.dataset.stateE] + ' energy ' +
+        Number(current.motion.energy[t.dataset.stateE]).toFixed(2) + '× — ' +
+        (current.motion.energy[t.dataset.stateE] === 1 ? 'the locked kit.' : 'a deliberate deviation.'));
     });
 
     /* ── group collapse ── */
@@ -813,19 +1159,9 @@
 
     /* ── reset ── */
     $('resetBtn').addEventListener('click', function () {
-      current = Config.houseDefault();
+      pushUndo('reset');
       currentId = null;
-      refreshControlReadouts();
-      mode = current.mode;
-      document.documentElement.setAttribute('data-mode', mode);
-      $('modeLabel').textContent = 'NORMAL';
-      $('brandSub').textContent = 'NORMAL LIGHT';
-      $('modeSwitch').setAttribute('aria-pressed', 'false');
-      if (brandOrb) brandOrb.setConfig(Config.houseDefault());
-      applyOrb();
-      refreshExportList();
-      if (cmp) cmp.render();
-      toast('House default restored — navy and cyan, standard reactor.');
+      adoptConfig(Config.houseDefault(), 'House default restored — navy and cyan, standard reactor.');
     });
 
     /* ── save buttons ── */
@@ -899,6 +1235,11 @@
       cmp.swap();
       toast('Sides swapped.');
     });
+    $('cmpRandom').addEventListener('click', function () {
+      if (!cmp.randomPair()) { toast('Save two variants first — there is nothing to pair.', 'err'); return; }
+      var a = lib.get(cmp.picks.a), b = lib.get(cmp.picks.b);
+      toast('Paired "' + a.name + '" with "' + b.name + '".');
+    });
     $('cmpStarBoth').addEventListener('click', function () {
       var a = lib.get(cmp.picks.a), b = lib.get(cmp.picks.b);
       var n = 0;
@@ -930,6 +1271,16 @@
       });
     });
 
+    /* ── export: copy one variant's JSON ── */
+    $('exportList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-copy]');
+      if (!b) return;
+      var sel = packSelection();
+      var v = sel[parseInt(b.dataset.copy, 10)];
+      if (!v) return;
+      copyText(JSON.stringify(Config.toPackRecord(v), null, 2), '"' + v.name + '" copied as JSON.');
+    });
+
     /* ── export ── */
     $('scopeSwitch').addEventListener('click', function () {
       scopeAll = !scopeAll;
@@ -940,6 +1291,26 @@
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.click(); }
     });
     $('dlPack').addEventListener('click', doExportPack);
+    $('previewPackBtn').addEventListener('click', function () {
+      var pre = $('packPreview');
+      var open = !pre.hidden;
+      if (open) {
+        pre.hidden = true;
+        this.setAttribute('aria-expanded', 'false');
+        this.textContent = 'PREVIEW THE PACK JSON';
+        return;
+      }
+      var sel = packSelection();
+      if (!sel.length) { toast('Nothing to preview — the library is empty.', 'err'); return; }
+      var source = scopeAll ? 'every variant in the library'
+        : (lib.starred().length ? 'starred favourites only' : 'the full library, because nothing was starred');
+      var pack = Exporter.buildPack(sel, source);
+      pre.textContent = JSON.stringify(pack, null, 2);
+      pre.hidden = false;
+      this.setAttribute('aria-expanded', 'true');
+      this.textContent = 'HIDE THE PACK JSON';
+      pre.scrollTop = 0;
+    });
     $('dlStills').addEventListener('click', doExportStills);
 
     /* import */
@@ -966,13 +1337,36 @@
 
     /* keyboard: 1-5 states, N/E mode */
     document.addEventListener('keydown', function (e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        var tg = (e.target.tagName || '').toLowerCase();
+        if (tg === 'input' || tg === 'textarea') return;
+        e.preventDefault();
+        undo();
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       var tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
       var map = { '1': 'idle', '2': 'listening', '3': 'thinking', '4': 'speaking', '5': 'working' };
       if (map[e.key]) { stopAuto(); setState(map[e.key]); }
+      else if (e.key === '?') openHelp();
       else if (e.key.toLowerCase() === 'e') setMode(mode === 'evil' ? 'normal' : 'evil');
       else if (e.key.toLowerCase() === 'n') setMode('normal');
+      else if (e.key.toLowerCase() === 'r') randomise();
+      else if (e.key === 'Escape') { if (helpOpen) closeHelp(); else closeLightbox(); }
+      else if (e.key.toLowerCase() === 'f' && !lightboxOpen && !helpOpen) openLightbox();
+      else if ((e.key === '[' || e.key === ']') && tag !== 'button') {
+        e.preventDefault();
+        stopAuto();
+        var keys = Config.STATE_KEYS;
+        var at = keys.indexOf(state);
+        var step = e.key === ']' ? 1 : -1;
+        setState(keys[(at + step + keys.length) % keys.length]);
+      }
+      else if (e.key === ' ' && tag !== 'button' && !lightboxOpen && !helpOpen) {
+        e.preventDefault();
+        $('autoBtn').click();
+      }
     });
 
     /* library persistence errors surface honestly */
@@ -983,6 +1377,112 @@
     });
   }
 
+  /* ═══════════════ randomise ═══════════════
+     Picks inside the kit's own vocabulary — never an out-of-range value, never
+     a broken combination. Bias is deliberate: it prefers legible compositions
+     (enough segments, edges strong enough to see) over chaos. */
+  function randomise() {
+    var C = Config;
+    function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
+    function range(lo, hi) { return lo + Math.random() * (hi - lo); }
+    function intRange(lo, hi) { return Math.round(range(lo, hi)); }
+
+    var count = intRange(1, 4);
+    var pattern = pick(C.PATTERNS);
+    var segments;
+    if (pattern === 'tickscale' || pattern === 'dots') segments = intRange(48, 96);
+    else if (pattern === 'broken' || pattern === 'scatter') segments = intRange(18, 60);
+    else segments = intRange(30, 90);
+
+    var global = +(range(0.4, 1.8)).toFixed(2);
+    var globalDir = Math.random() > 0.5 ? 1 : -1;
+    var perRing = [];
+    for (var i = 0; i < 4; i++) {
+      perRing.push({
+        speed: +(range(0.3, 2.2)).toFixed(2),
+        direction: i === 0 ? globalDir : (Math.random() > 0.5 ? 1 : -1)
+      });
+    }
+    perRing[0].speed = global;
+
+    var next = {
+      version: 1,
+      name: current.name,
+      mode: current.mode,
+      rings: {
+        count: count, segments: segments, pattern: pattern,
+        speed: global, direction: globalDir, perRing: perRing
+      },
+      core: {
+        style: pick(C.CORE_STYLES),
+        size: +range(0.24, 0.72).toFixed(2),
+        brightness: +range(0.5, C.BRIGHTNESS_CEILING).toFixed(2)
+      },
+      glow: {
+        radius: +range(0.6, 1.9).toFixed(2),
+        intensity: +range(0.45, 1).toFixed(2),
+        edge: +range(0.4, 1).toFixed(2)
+      },
+      scene: { type: pick(C.SCENES), density: +range(0.2, 0.95).toFixed(2) },
+      motion: {
+        character: pick(C.CHARACTERS),
+        reduced: current.motion.reduced
+      },
+      starred: false,
+      preset: false
+    };
+
+    pushUndo('randomise');
+    current = C.normalize(next);
+    currentId = null;
+    refreshControlReadouts();
+    applyOrb();
+    refreshExportList();
+    if (cmp) cmp.render();
+    toast('Randomised inside the kit — ' + C.PATTERN_NAMES[pattern].toLowerCase() + ' rings, ' +
+      C.CORE_NAMES[current.core.style].toLowerCase() + ' core.');
+  }
+
+  /* ═══════════════ help ═══════════════ */
+  function openHelp() {
+    helpOpen = true;
+    $('helpbox').hidden = false;
+  }
+  function closeHelp() {
+    helpOpen = false;
+    $('helpbox').hidden = true;
+  }
+
+  /* ═══════════════ lightbox ═══════════════ */
+  function openLightbox() {
+    var box = $('lightbox');
+    box.hidden = false;
+    lightboxOpen = true;
+    $('lightboxName').textContent = $('stageName').textContent;
+    $('lightboxTag').textContent = current.mode === 'evil' ? 'EVIL' : 'NORMAL';
+    $('lightboxTag').classList.toggle('tag-evil', current.mode === 'evil');
+    $$('#lightboxStates button').forEach(function (x) {
+      x.classList.toggle('is-active', x.dataset.state === state);
+    });
+    if (!lightboxOrb) {
+      lightboxOrb = new Orb($('lightboxOrb'), { scale: 1.4, bottomPad: 120 });
+    }
+    lightboxOrb.resize();
+    lightboxOrb.setConfig(current);
+    lightboxOrb.setState(state);
+    lightboxOrb.start();
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox() {
+    if (!lightboxOpen) return;
+    var box = $('lightbox');
+    box.hidden = true;
+    lightboxOpen = false;
+    if (lightboxOrb) lightboxOrb.stop();
+    document.body.style.overflow = '';
+  }
+
   function stopAuto() {
     if (auto) { auto.stop(); auto = null; }
     var b = $('autoBtn');
@@ -991,7 +1491,7 @@
 
   /* ═══════════════ boot ═══════════════ */
   function boot() {
-    mainOrb = new Orb($('mainOrb'), { scale: 1, bottomPad: 84, topPad: 44 });
+    mainOrb = new Orb($('mainOrb'), { scale: 1, bottomPad: 104, topPad: 34 });
     phoneOrb = new Orb($('phoneOrb'), { scale: 0.42, simple: false });
     mainScene = new Scene($('stageBg'));
     phoneScene = new Scene($('phoneBg'));
@@ -1012,7 +1512,55 @@
 
     wire();
 
+    /* boot order: share link, then the bench draft, then the locked kit */
     current = Config.houseDefault();
+    var resumed = null;
+
+    if (location.hash.indexOf('#v=') === 0) {
+      var dec = decodeShare(location.hash.slice(3));
+      if (dec.ok) {
+        current = dec.variant;
+        current.preset = false;
+        resumed = 'Opened the shared composition "' + current.name + '".';
+      } else {
+        toast('That share link is not a valid variant — loaded the house default instead.', 'err');
+      }
+    } else {
+      var draft = readDraft();
+      if (draft) { current = draft; resumed = 'Resumed your last composition.'; }
+    }
+
+    /* honour the system's reduced-motion wish on first run */
+    if (!resumed && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      current.motion.reduced = true;
+      resumed = 'Reduced motion is on — your system asks for it.';
+    }
+
+    mode = current.mode;
+    document.documentElement.setAttribute('data-mode', mode);
+    $('modeLabel').textContent = mode === 'evil' ? 'EVIL' : 'NORMAL';
+    $('brandSub').textContent = mode === 'evil' ? 'EVIL LIGHT' : 'NORMAL LIGHT';
+    $('modeSwitch').setAttribute('aria-pressed', mode === 'evil' ? 'true' : 'false');
+    $$('[data-bind="mode"] button').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.val === mode);
+    });
+    if (brandOrb) {
+      var bc = Config.houseDefault();
+      bc.mode = mode;
+      brandOrb.setConfig(bc);
+    }
+
+    /* if the clock reports slow frames, drop the renderers' pixel ratio once */
+    setInterval(function () {
+      if (perfChecked) return;
+      if (OrbClock.count() === 0) return;
+      if (OrbClock.cost() > 26) {
+        perfChecked = true;
+        document.documentElement.setAttribute('data-perf', 'low');
+      }
+    }, 2500);
+
+    updateUndoBtn();
     refreshControlReadouts();
     applyOrb();
     setState('idle');
@@ -1021,7 +1569,9 @@
     refreshExportList();
 
     /* first-run nicety: if nothing is starred, say it plainly on the export screen */
-    if (!lib.starred().length) {
+    if (resumed) {
+      toast(resumed);
+    } else if (!lib.starred().length) {
       setTimeout(function () {
         toast('Lab is live. Compose, star your favourites, then export the pack.');
       }, 600);

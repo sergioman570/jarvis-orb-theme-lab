@@ -84,6 +84,19 @@
     this.render();
   };
 
+  Compare.prototype.randomPair = function () {
+    var items = this.lib.all();
+    if (items.length < 2) return false;
+    var a = Math.floor(Math.random() * items.length);
+    var b = Math.floor(Math.random() * (items.length - 1));
+    if (b >= a) b++;
+    this.picks.a = items[a].id;
+    this.picks.b = items[b].id;
+    this.refreshSelects();
+    this.render();
+    return true;
+  };
+
   Compare.prototype.swap = function () {
     var t = this.picks.a;
     this.picks.a = this.picks.b;
@@ -208,10 +221,10 @@
     this._timer = null;
   };
 
-  var CoreNames = { solid: 'Solid glow', reactor: 'Reactor', pulsing: 'Pulsing', point: 'Bright point' };
-  var PatternNames = { full: 'Full', broken: 'Broken', tickscale: 'Tick scale', double: 'Double' };
-  var CharNames = { calm: 'Calm', standard: 'Standard', alive: 'Alive' };
-  var SceneNames = { grid: 'Grid', hex: 'Hex', stars: 'Stars', plain: 'Plain' };
+  var CoreNames = Config.CORE_NAMES;
+  var PatternNames = Config.PATTERN_NAMES;
+  var CharNames = Config.CHARACTER_NAMES;
+  var SceneNames = Config.SCENE_NAMES;
 
   function pill(text) { return '<span class="meta-pill">' + esc(text) + '</span>'; }
   function esc(s) {

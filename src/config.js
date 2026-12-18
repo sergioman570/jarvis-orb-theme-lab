@@ -3,11 +3,13 @@
 (function (global) {
   'use strict';
 
-  var PATTERNS = ['full', 'broken', 'tickscale', 'double'];
-  var CORE_STYLES = ['solid', 'reactor', 'pulsing', 'point'];
-  var SCENES = ['grid', 'hex', 'stars', 'plain'];
+  var PATTERNS = ['full', 'broken', 'tickscale', 'double', 'scatter', 'dots', 'sweep'];
+  var CORE_STYLES = ['solid', 'reactor', 'pulsing', 'point', 'twin', 'caged', 'sun', 'void', 'fracture'];
+  var SCENES = ['grid', 'hex', 'stars', 'plain', 'rings', 'circuit', 'topo', 'hud', 'void'];
   var CHARACTERS = ['calm', 'standard', 'alive'];
   var MODES = ['normal', 'evil'];
+
+  var STATE_KEYS = ['idle', 'listening', 'thinking', 'speaking', 'working'];
 
   var LIMITS = {
     'rings.count': [1, 4],
@@ -46,7 +48,13 @@
       core: { style: 'reactor', size: 0.45, brightness: 0.72 },
       glow: { radius: 1, intensity: 0.85, edge: 0.7 },
       scene: { type: 'grid', density: 0.55 },
-      motion: { character: 'standard', reduced: false },
+      motion: {
+        character: 'standard',
+        reduced: false,
+        /* per-state energy, an extension to the base shape: how much of a
+           voice each state gets. 1 is the locked kit. */
+        energy: { idle: 1, listening: 1, thinking: 1, speaking: 1, working: 1 }
+      },
       starred: false,
       preset: true
     };
@@ -106,11 +114,17 @@
       },
       motion: {
         character: oneOf(motion.character, CHARACTERS, d.motion.character),
-        reduced: motion.reduced === true
+        reduced: motion.reduced === true,
+        energy: {}
       },
       starred: src.starred === true,
       preset: src.preset === true
     };
+
+    var energySrc = motion.energy && typeof motion.energy === 'object' ? motion.energy : {};
+    STATE_KEYS.forEach(function (k) {
+      out.motion.energy[k] = clampNum(energySrc[k], 0, 2, 1);
+    });
 
     /* per-ring overrides: fill up to ring count, defaulting from the global values */
     var per = Array.isArray(rings.perRing) ? rings.perRing : [];
@@ -187,6 +201,17 @@
     if (m && typeof m === 'object') {
       if (CHARACTERS.indexOf(m.character) < 0) errors.push('motion.character: must be one of ' + CHARACTERS.join(' / ') + '.');
       if (typeof m.reduced !== 'boolean') errors.push('motion.reduced: must be true or false.');
+      if ('energy' in m) {
+        if (!m.energy || typeof m.energy !== 'object' || Array.isArray(m.energy)) {
+          errors.push('motion.energy: must be an object keyed by state.');
+        } else {
+          STATE_KEYS.forEach(function (k) {
+            if (!(k in m.energy)) { errors.push('motion.energy.' + k + ': missing.'); return; }
+            var ev = m.energy[k];
+            if (typeof ev !== 'number' || ev < 0 || ev > 2) errors.push('motion.energy.' + k + ': must be 0–2.');
+          });
+        }
+      }
     }
 
     return { ok: errors.length === 0, errors: errors };
@@ -210,7 +235,11 @@
       core: { style: v.core.style, size: v.core.size, brightness: v.core.brightness },
       glow: { radius: v.glow.radius, intensity: v.glow.intensity, edge: v.glow.edge },
       scene: { type: v.scene.type, density: v.scene.density },
-      motion: { character: v.motion.character, reduced: v.motion.reduced }
+      motion: {
+        character: v.motion.character,
+        reduced: v.motion.reduced,
+        energy: STATE_KEYS.reduce(function (o, k) { o[k] = v.motion.energy[k]; return o; }, {})
+      }
     };
   }
 
@@ -354,6 +383,148 @@
         glow: { radius: 1.85, intensity: 0.95, edge: 0.72 },
         scene: { type: 'stars', density: 0.95 },
         motion: { character: 'alive', reduced: false }
+      }),
+
+      /* ── second wave: one per pattern, core and scene worth showing off ── */
+
+      preset('Gauge Deck', {
+        rings: { count: 2, segments: 84, pattern: 'tickscale', speed: 0.5, direction: 1,
+          perRing: [{ speed: 0.5, direction: 1 }, { speed: 0.34, direction: -1 }] },
+        core: { style: 'caged', size: 0.42, brightness: 0.66 },
+        glow: { radius: 1.0, intensity: 0.62, edge: 0.92 },
+        scene: { type: 'hud', density: 0.72 },
+        motion: { character: 'calm', reduced: false }
+      }),
+
+      preset('Scatter Field', {
+        rings: { count: 3, segments: 60, pattern: 'scatter', speed: 0.92, direction: -1,
+          perRing: [{ speed: 0.92, direction: -1 }, { speed: 0.7, direction: 1 }, { speed: 1.3, direction: -1 }] },
+        core: { style: 'fracture', size: 0.44, brightness: 0.78 },
+        glow: { radius: 1.2, intensity: 0.82, edge: 0.6 },
+        scene: { type: 'circuit', density: 0.62 },
+        motion: { character: 'alive', reduced: false }
+      }),
+
+      preset('Twin Sun', {
+        rings: { count: 2, segments: 40, pattern: 'sweep', speed: 0.74, direction: 1,
+          perRing: [{ speed: 0.74, direction: 1 }, { speed: 0.52, direction: -1 }] },
+        core: { style: 'twin', size: 0.55, brightness: 0.74 },
+        glow: { radius: 1.5, intensity: 0.88, edge: 0.5 },
+        scene: { type: 'topo', density: 0.64 },
+        motion: { character: 'standard', reduced: false }
+      }),
+
+      preset('Event Horizon', {
+        mode: 'evil',
+        rings: { count: 3, segments: 78, pattern: 'dots', speed: 0.4, direction: -1,
+          perRing: [{ speed: 0.4, direction: -1 }, { speed: 0.26, direction: 1 }, { speed: 0.56, direction: -1 }] },
+        core: { style: 'void', size: 0.62, brightness: 0.8 },
+        glow: { radius: 1.0, intensity: 0.45, edge: 0.38 },
+        scene: { type: 'void', density: 0.2 },
+        motion: { character: 'calm', reduced: false }
+      }),
+
+      preset('Solar Flare', {
+        mode: 'evil',
+        rings: { count: 2, segments: 56, pattern: 'double', speed: 1.6, direction: 1,
+          perRing: [{ speed: 1.6, direction: 1 }, { speed: 2.1, direction: -1 }] },
+        core: { style: 'sun', size: 0.6, brightness: 0.84 },
+        glow: { radius: 1.9, intensity: 1, edge: 0.78 },
+        scene: { type: 'rings', density: 0.82 },
+        motion: { character: 'alive', reduced: false }
+      }),
+
+      preset('Caged Heart', {
+        rings: { count: 3, segments: 36, pattern: 'broken', speed: 0.66, direction: 1,
+          perRing: [{ speed: 0.66, direction: 1 }, { speed: 0.44, direction: -1 }, { speed: 0.9, direction: 1 }] },
+        core: { style: 'caged', size: 0.5, brightness: 0.72 },
+        glow: { radius: 1.1, intensity: 0.7, edge: 0.8 },
+        scene: { type: 'hex', density: 0.5 },
+        motion: { character: 'standard', reduced: false }
+      }),
+
+      preset('Navigation', {
+        rings: { count: 4, segments: 66, pattern: 'tickscale', speed: 0.58, direction: 1,
+          perRing: [{ speed: 0.58, direction: 1 }, { speed: 0.42, direction: -1 }, { speed: 0.8, direction: 1 }, { speed: 0.3, direction: -1 }] },
+        core: { style: 'reactor', size: 0.4, brightness: 0.7 },
+        glow: { radius: 1.15, intensity: 0.74, edge: 0.86 },
+        scene: { type: 'topo', density: 0.9 },
+        motion: { character: 'standard', reduced: false }
+      }),
+
+      preset('Ghost Signal', {
+        rings: { count: 1, segments: 30, pattern: 'dots', speed: 0.36, direction: -1,
+          perRing: [{ speed: 0.36, direction: -1 }] },
+        core: { style: 'point', size: 0.2, brightness: 0.5 },
+        glow: { radius: 0.62, intensity: 0.34, edge: 0.28 },
+        scene: { type: 'stars', density: 0.4 },
+        motion: { character: 'calm', reduced: false }
+      }),
+
+      preset('Full Sweep', {
+        rings: { count: 3, segments: 48, pattern: 'sweep', speed: 1.1, direction: 1,
+          perRing: [{ speed: 1.1, direction: 1 }, { speed: 0.85, direction: -1 }, { speed: 1.5, direction: 1 }] },
+        core: { style: 'solid', size: 0.36, brightness: 0.68 },
+        glow: { radius: 1.05, intensity: 0.72, edge: 0.62 },
+        scene: { type: 'circuit', density: 0.42 },
+        motion: { character: 'standard', reduced: false }
+      }),
+
+      preset('Cold Circuit', {
+        rings: { count: 2, segments: 72, pattern: 'scatter', speed: 0.44, direction: 1,
+          perRing: [{ speed: 0.44, direction: 1 }, { speed: 0.62, direction: -1 }] },
+        core: { style: 'caged', size: 0.34, brightness: 0.6 },
+        glow: { radius: 0.78, intensity: 0.5, edge: 0.7 },
+        scene: { type: 'circuit', density: 0.94 },
+        motion: { character: 'calm', reduced: false }
+      }),
+
+      preset('Iron Gauge', {
+        mode: 'evil',
+        rings: { count: 4, segments: 92, pattern: 'tickscale', speed: 0.72, direction: -1,
+          perRing: [{ speed: 0.72, direction: -1 }, { speed: 1.05, direction: 1 }, { speed: 0.48, direction: -1 }, { speed: 1.35, direction: 1 }] },
+        core: { style: 'caged', size: 0.46, brightness: 0.76 },
+        glow: { radius: 1.25, intensity: 0.78, edge: 0.94 },
+        scene: { type: 'hud', density: 0.86 },
+        motion: { character: 'standard', reduced: false }
+      }),
+
+      preset('Void Shepherd', {
+        mode: 'evil',
+        rings: { count: 1, segments: 96, pattern: 'full', speed: 0.28, direction: 1,
+          perRing: [{ speed: 0.28, direction: 1 }] },
+        core: { style: 'void', size: 0.4, brightness: 0.66 },
+        glow: { radius: 1.6, intensity: 0.62, edge: 0.3 },
+        scene: { type: 'void', density: 0.1 },
+        motion: { character: 'calm', reduced: false }
+      }),
+
+      preset('Twin Guard', {
+        rings: { count: 3, segments: 54, pattern: 'double', speed: 0.8, direction: -1,
+          perRing: [{ speed: 0.8, direction: -1 }, { speed: 0.8, direction: 1 }, { speed: 0.55, direction: -1 }] },
+        core: { style: 'twin', size: 0.48, brightness: 0.74 },
+        glow: { radius: 1.3, intensity: 0.8, edge: 0.68 },
+        scene: { type: 'rings', density: 0.55 },
+        motion: { character: 'standard', reduced: false }
+      }),
+
+      preset('Solar Gate', {
+        rings: { count: 2, segments: 88, pattern: 'tickscale', speed: 0.64, direction: 1,
+          perRing: [{ speed: 0.64, direction: 1 }, { speed: 0.9, direction: -1 }] },
+        core: { style: 'sun', size: 0.44, brightness: 0.8 },
+        glow: { radius: 1.45, intensity: 0.9, edge: 0.7 },
+        scene: { type: 'topo', density: 0.48 },
+        motion: { character: 'alive', reduced: false }
+      }),
+
+      preset('Arc Fracture', {
+        mode: 'evil',
+        rings: { count: 3, segments: 28, pattern: 'broken', speed: 2.0, direction: 1,
+          perRing: [{ speed: 2.0, direction: 1 }, { speed: 1.5, direction: -1 }, { speed: 2.6, direction: 1 }] },
+        core: { style: 'fracture', size: 0.52, brightness: 0.82 },
+        glow: { radius: 1.55, intensity: 0.96, edge: 0.72 },
+        scene: { type: 'circuit', density: 0.78 },
+        motion: { character: 'alive', reduced: false }
       })
     ];
   }
@@ -369,11 +540,27 @@
     working: 'Steady spin with a progress arc filling the outer rail.'
   };
 
+  var PATTERN_NAMES = {
+    full: 'Full', broken: 'Broken', tickscale: 'Tick scale', double: 'Double',
+    scatter: 'Scatter', dots: 'Dots', sweep: 'Sweep'
+  };
+  var CORE_NAMES = {
+    solid: 'Solid glow', reactor: 'Reactor', pulsing: 'Pulsing', point: 'Bright point',
+    twin: 'Twin', caged: 'Caged', sun: 'Corona', void: 'Void', fracture: 'Fracture'
+  };
+  var SCENE_NAMES = {
+    grid: 'Grid', hex: 'Hex', stars: 'Stars', plain: 'Plain', rings: 'Rings',
+    circuit: 'Circuit', topo: 'Topo', hud: 'HUD', void: 'Void'
+  };
+  var CHARACTER_NAMES = { calm: 'Calm', standard: 'Standard', alive: 'Alive' };
+
   global.Config = {
     PATTERNS: PATTERNS, CORE_STYLES: CORE_STYLES, SCENES: SCENES,
     CHARACTERS: CHARACTERS, MODES: MODES, LIMITS: LIMITS,
     BRIGHTNESS_CEILING: BRIGHTNESS_CEILING,
-    STATE_NAMES: STATE_NAMES, STATE_COPY: STATE_COPY,
+    STATE_NAMES: STATE_NAMES, STATE_COPY: STATE_COPY, STATE_KEYS: STATE_KEYS,
+    PATTERN_NAMES: PATTERN_NAMES, CORE_NAMES: CORE_NAMES,
+    SCENE_NAMES: SCENE_NAMES, CHARACTER_NAMES: CHARACTER_NAMES,
     houseDefault: houseDefault, normalize: normalize, validate: validate,
     toPackRecord: toPackRecord, presets: presets, clone: clone
   };

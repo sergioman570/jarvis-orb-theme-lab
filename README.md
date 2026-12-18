@@ -78,7 +78,11 @@ Exported as `jarvis-orb-theme-pack.json`. Every starred variant is included; if 
       "core": { "style": "reactor", "size": 0.45, "brightness": 0.72 },
       "glow": { "radius": 1, "intensity": 0.85, "edge": 0.7 },
       "scene": { "type": "grid", "density": 0.55 },
-      "motion": { "character": "standard", "reduced": false }
+      "motion": {
+        "character": "standard",
+        "reduced": false,
+        "energy": { "idle": 1, "listening": 1, "thinking": 1, "speaking": 1, "working": 1 }
+      }
     }
   ]
 }
@@ -89,22 +93,28 @@ Exported as `jarvis-orb-theme-pack.json`. Every starred variant is included; if 
 | `mode` | `normal` (cyan on navy) · `evil` (red on black) |
 | `rings.count` | integer 1–4 |
 | `rings.segments` | integer 6–96 |
-| `rings.pattern` | `full` · `broken` · `tickscale` · `double` |
+| `rings.pattern` | `full` · `broken` · `tickscale` · `double` · `scatter` · `dots` · `sweep` |
 | `rings.speed` | number 0.2–3 |
 | `rings.direction` | `1` clockwise · `-1` counter-clockwise |
 | `rings.perRing` | array (length ≥ `rings.count`) of `{ speed, direction }`, index 0 outermost |
-| `core.style` | `solid` · `reactor` · `pulsing` · `point` |
+| `core.style` | `solid` · `reactor` · `pulsing` · `point` · `twin` · `caged` · `sun` · `void` · `fracture` |
 | `core.size` | number 0.15–1 |
 | `core.brightness` | number 0.15–0.85 — **hard ceiling, never above 85% of full white** |
 | `glow.radius` | number 0.3–2 |
 | `glow.intensity` | number 0–1 |
 | `glow.edge` | number 0–1 |
-| `scene.type` | `grid` · `hex` · `stars` · `plain` |
+| `scene.type` | `grid` · `hex` · `stars` · `rings` · `circuit` · `topo` · `hud` · `plain` · `void` |
 | `scene.density` | number 0–1 |
 | `motion.character` | `calm` · `standard` · `alive` |
 | `motion.reduced` | boolean |
+| `motion.energy` | object, optional, keyed by the five states, each number 0–2 — how much of a voice each state gets. `1` is the locked kit |
 
-`rings.perRing` is an addition to the base shape: it is the only way to express per-ring rotation, which the brief's "rotation speed + direction per ring" requires. Everything else matches the specified shape exactly.
+Two additions to the base shape, both optional on import:
+
+- `rings.perRing` — the only way to express per-ring rotation, which "rotation speed + direction per ring" requires.
+- `motion.energy` — per-state energy. The five states are locked; this scales the amplitude of each one individually (0 = still, 2 = double). A pack without it imports cleanly at 1 for every state.
+
+Everything else matches the specified shape exactly. The lab's own bookkeeping (`starred`, `preset`, the saved state used for stills) never leaves the browser — a pack carries parameters only.
 
 Import validates every field against these ranges. A malformed file is rejected whole, with every problem listed — never a silent half-load.
 
@@ -115,6 +125,17 @@ Import validates every field against these ranges. A malformed file is rejected 
 | `1`–`5` | Idle · Listening · Thinking · Speaking · Working |
 | `E` | Flip to EVIL |
 | `N` | Flip to NORMAL |
+| `R` | Randomise inside the kit |
+| `F` | Expand the orb full-screen |
+| `Esc` | Close the expand view or the help card |
+| `?` | This list |
+| `⌘Z` | Undo the last bench change (slider drags collapse to one step) |
+| `Space` | Auto-cycle the five states |
+| `[` `]` | Step to the previous or next state |
+
+Share links carry the composition in the URL (`#v=…`), so a variant can be sent to Price without saving it to the library first.
+
+The bench draft, the library, and your stars all live in `localStorage` and resume on reload.
 
 ## Storage
 
