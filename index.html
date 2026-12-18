@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>JARVIS ORB THEME LAB</title>
 <meta name="description" content="A curation surface for the JARVIS orb — compose reactor variants, score them against the five motion states, and export a theme pack.">
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=13">
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
@@ -98,6 +98,14 @@
             </div>
             <p class="phone-label">PHONE PREVIEW · 390 × 844</p>
           </div>
+        </div>
+
+        <div class="state-strip" id="stateStrip" aria-label="All five motion states at once">
+          <button data-strip="idle" aria-label="Preview Idle"><canvas></canvas><span>Idle</span></button>
+          <button data-strip="listening" aria-label="Preview Listening"><canvas></canvas><span>Listening</span></button>
+          <button data-strip="thinking" aria-label="Preview Thinking"><canvas></canvas><span>Thinking</span></button>
+          <button data-strip="speaking" aria-label="Preview Speaking"><canvas></canvas><span>Speaking</span></button>
+          <button data-strip="working" aria-label="Preview Working"><canvas></canvas><span>Working</span></button>
         </div>
 
         <div class="stage-foot">
@@ -380,6 +388,7 @@
       <div class="cmp-slot" data-slot="a">
         <div class="cmp-head">
           <select class="sel cmp-select" id="cmpSelA" aria-label="Left variant"></select>
+          <select class="sel sel-sm cmp-state-sel" id="cmpStateA" aria-label="Left motion state" title="Left side state (used when state sync is off)" disabled></select>
           <div class="cmp-actions">
             <button class="star-btn" data-star="a" aria-label="Star left variant" aria-pressed="false">★</button>
             <button class="btn btn-ghost btn-sm" data-load="a">OPEN IN LAB</button>
@@ -398,6 +407,7 @@
       <div class="cmp-slot" data-slot="b">
         <div class="cmp-head">
           <select class="sel cmp-select" id="cmpSelB" aria-label="Right variant"></select>
+          <select class="sel sel-sm cmp-state-sel" id="cmpStateB" aria-label="Right motion state" title="Right side state (used when state sync is off)" disabled></select>
           <div class="cmp-actions">
             <button class="star-btn" data-star="b" aria-label="Star right variant" aria-pressed="false">★</button>
             <button class="btn btn-ghost btn-sm" data-load="b">OPEN IN LAB</button>
@@ -431,6 +441,11 @@
       </div>
       <div class="head-actions">
         <button class="btn btn-accent" id="dlPack">EXPORT THEME PACK (JSON)</button>
+        <select id="stillSize" class="sel sel-sm" aria-label="Still size" title="Pixel size of each PNG still">
+          <option value="1024">Still 1024</option>
+          <option value="1280" selected>Still 1280</option>
+          <option value="1920">Still 1920</option>
+        </select>
         <button class="btn btn-ghost" id="dlStills">EXPORT STILLS (PNG)</button>
       </div>
     </div>
@@ -521,13 +536,13 @@
 
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
-<script src="src/palette.js?v=10"></script>
-<script src="src/scene.js?v=10"></script>
-<script src="src/config.js?v=10"></script>
-<script src="src/orb.js?v=10"></script>
-<script src="src/library.js?v=10"></script>
-<script src="src/compare.js?v=10"></script>
-<script src="src/export.js?v=10"></script>
-<script src="src/app.js?v=10"></script>
+<script src="src/palette.js?v=13"></script>
+<script src="src/scene.js?v=13"></script>
+<script src="src/config.js?v=13"></script>
+<script src="src/orb.js?v=13"></script>
+<script src="src/library.js?v=13"></script>
+<script src="src/compare.js?v=13"></script>
+<script src="src/export.js?v=13"></script>
+<script src="src/app.js?v=13"></script>
 </body>
 </html>

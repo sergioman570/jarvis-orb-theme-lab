@@ -212,7 +212,7 @@ main { position: relative; z-index: 1; padding: 18px 22px 16px; }
 
 .stage {
   position: relative; flex: 1 1 auto; min-width: 0;
-  min-height: 440px; height: clamp(440px, calc(100vh - 250px), 700px);
+  min-height: 380px; height: clamp(380px, calc(100vh - 350px), 700px);
   border-radius: var(--r-lg);
   background: var(--panel-2);
   border: 1px solid var(--line);
@@ -732,7 +732,7 @@ select.sel:invalid, select.sel option[value=""] { color: var(--text); }
 .cmp-select { flex: 1; min-width: 0; }
 .cmp-actions { display: flex; gap: 5px; align-items: center; }
 .cmp-stage {
-  position: relative; aspect-ratio: 16 / 11; background: var(--bg-2);
+  position: relative; aspect-ratio: 16 / 10; background: var(--bg-2);
   border-bottom: 1px solid var(--line-soft); overflow: hidden;
 }
 .cmp-stage .stage-bg { position: absolute; inset: 0; }
@@ -753,7 +753,7 @@ select.sel:invalid, select.sel option[value=""] { color: var(--text); }
   display: grid; place-items: center; background: var(--panel-2);
 }
 .cmp-verdict {
-  margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
   padding: 12px 14px; border-radius: var(--r-md);
   background: var(--panel-2); border: 1px solid var(--line); flex-wrap: wrap;
 }
@@ -1182,3 +1182,35 @@ html[data-perf="low"] .orb-canvas { image-rendering: auto; }
 .export-list { max-height: 440px; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain; }
 .export-list::-webkit-scrollbar { width: 8px; }
 .export-list::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   STATE STRIP — the same variant in all five states at once
+   ═══════════════════════════════════════════════════════════════ */
+.state-strip {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+}
+.state-strip button {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  padding: 8px 4px 7px; border-radius: var(--r-md);
+  border: 1px solid var(--line-soft); background: var(--panel-2);
+  color: var(--muted-2); font-family: var(--mono); font-size: 8.5px;
+  letter-spacing: .12em; text-transform: uppercase;
+  transition: color .16s, border-color .16s, background .16s;
+}
+.state-strip button:hover { color: var(--text); border-color: var(--accent-dim); }
+.state-strip button.is-active {
+  color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-2));
+}
+.state-strip canvas { width: 100%; height: 62px; display: block; border-radius: 6px; }
+.confetti-note { display: none; }
+
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 62%, transparent);
+  outline-offset: 2px;
+}
+
+.cmp-state-sel { width: auto; flex: none; font-size: 10px; padding: 6px 22px 6px 8px; }
+.cmp-state-sel:disabled { opacity: .35; cursor: not-allowed; }
+.state-seg-sm.is-locked, .state-seg-sm.is-locked button, .state-seg.is-locked button { cursor: not-allowed; }
+#cmpStateSeg.is-locked { opacity: .35; }

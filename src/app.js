@@ -201,6 +201,20 @@
 
   /* ═══════════════ the orb on the stage ═══════════════ */
   var mainOrb, phoneOrb, mainScene, phoneScene;
+  var stripOrbs = [];
+
+  function buildStateStrip() {
+    $$('#stateStrip button').forEach(function (b) {
+      var cv = b.querySelector('canvas');
+      var orb = new Orb(cv, { scale: 0.2, simple: true, fit: true });
+      orb.setState(b.dataset.strip);
+      stripOrbs.push(orb);
+      b.addEventListener('click', function () {
+        stopAuto();
+        setState(b.dataset.strip);
+      });
+    });
+  }
 
   function applyOrb() {
     if (!mainOrb) return;
@@ -211,6 +225,8 @@
 
     mainScene.set(current.scene.type, current.scene.density, current.mode);
     phoneScene.set(current.scene.type, current.scene.density, current.mode);
+
+    stripOrbs.forEach(function (o) { o.setConfig(current); });
 
     $$('#stageScenePills button').forEach(function (b) {
       b.classList.toggle('is-active', b.dataset.scene === current.scene.type);
@@ -245,6 +261,9 @@
     });
     $('stateCopy').textContent = Config.STATE_COPY[next] || '';
     $('phoneStateName').textContent = Config.STATE_NAMES[next] || 'Idle';
+    $$('#stateStrip button').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.strip === next);
+    });
     mainOrb.setState(next);
     phoneOrb.setState(next);
     if (cmp) cmp.setState(next);
@@ -322,6 +341,8 @@
       b.setAttribute('aria-checked', on ? 'true' : 'false');
       b.tabIndex = on ? 0 : -1;
     });
+    var patternField = $('pattern');
+    if (patternField) patternField.value = current.rings.pattern;
     $$('#sceneGrid button').forEach(function (b) {
       var on = b.dataset.val === current.scene.type;
       b.classList.toggle('is-active', on);
@@ -424,6 +445,8 @@
         b.setAttribute('aria-checked', on ? 'true' : 'false');
         b.tabIndex = on ? 0 : -1;
       });
+      var pf = $('pattern');
+      if (pf) pf.value = current.rings.pattern;
     }
     if (path === 'scene.type') {
       $$('#sceneGrid button').forEach(function (b) {
@@ -775,7 +798,7 @@
     });
 
     if (next === 'library') renderLibrary();
-    if (next === 'compare') { cmp.refreshSelects(); cmp.mount(); }
+    if (next === 'compare') { cmp.refreshSelects(); cmp.refreshStateSelects(); cmp.mount(); }
     if (next === 'export') refreshExportList();
 
     /* minis only burn frames while the library is up */
@@ -783,6 +806,12 @@
       cardOrbs.forEach(function (o) { o.stop(); });
     } else {
       observeCards();
+    }
+
+    if (next === 'lab') {
+      stripOrbs.forEach(function (o) { o.start(); });
+    } else {
+      stripOrbs.forEach(function (o) { o.stop(); });
     }
   }
 
@@ -869,10 +898,13 @@
     busy = true;
     toast('Rendering ' + sel.length + ' still' + (sel.length === 1 ? '' : 's') + ' — your browser will ask where to save them.');
     var states = sel.map(function (v) { return v.savedState || 'idle'; });
-    Exporter.downloadStills(sel, states, function (v, done, idx) {
+    var stillSize = parseInt($('stillSize').value, 10) || 1280;
+    Exporter.downloadStills(sel, states, function (v, done, idx, failure) {
       if (done) {
         busy = false;
-        toast('All stills exported (' + sel.length + ' PNGs, one per variant).');
+        toast('All stills exported (' + sel.length + ' PNGs at ' + stillSize + '×' + stillSize + ', one per variant).');
+      } else if (failure) {
+        toast('Could not encode "' + v.name + '" as PNG.', 'err');
       }
       /* per-file toasts are skipped deliberately — browsers prompt per download */
     });
@@ -1222,11 +1254,18 @@
       });
     });
     $('syncSwitch').addEventListener('click', function () {
-      var on = cmp.toggleSync();
+      var on = !cmp.sync;
+      cmp.setSync(on);
       $('syncSwitch').classList.toggle('is-on', on);
       $('syncSwitch').setAttribute('aria-checked', on ? 'true' : 'false');
-      cmp.render();
-      toast(on ? 'State sync on — both orbs run the same motion state.' : 'State sync off — each side keeps its own state.');
+      toast(on ? 'State sync on — both orbs run the same motion state.'
+                : 'State sync off — each side picks its own state below its name.');
+    });
+    ['A', 'B'].forEach(function (k) {
+      $('cmpState' + k).addEventListener('change', function () {
+        cmp.setStateFor(k.toLowerCase(), this.value);
+        toast((k === 'A' ? 'Left' : 'Right') + ' side: ' + Config.STATE_NAMES[this.value] + '.');
+      });
     });
     $('syncSwitch').addEventListener('keydown', function (e) {
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.click(); }
@@ -1321,7 +1360,8 @@
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
     });
     fileInput.addEventListener('change', function () {
-      if (fileInput.files && fileInput.files[0]) handleImport(fileInput.files[0]);
+      var files = Array.prototype.slice.call(fileInput.files || []);
+      files.forEach(function (f, i) { setTimeout(function () { handleImport(f); }, i * 180); });
       fileInput.value = '';
     });
     ['dragenter', 'dragover'].forEach(function (ev) {
@@ -1331,8 +1371,9 @@
       drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('is-over'); });
     });
     drop.addEventListener('drop', function (e) {
-      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) handleImport(f);
+      var files = Array.prototype.slice.call((e.dataTransfer && e.dataTransfer.files) || []);
+      if (!files.length) return;
+      files.forEach(function (f, i) { setTimeout(function () { handleImport(f); }, i * 180); });
     });
 
     /* keyboard: 1-5 states, N/E mode */
@@ -1367,6 +1408,21 @@
         e.preventDefault();
         $('autoBtn').click();
       }
+    });
+
+    /* a shared link can arrive after the lab is already open */
+    window.addEventListener('hashchange', function () {
+      if (location.hash.indexOf('#v=') !== 0) return;
+      var dec = decodeShare(location.hash.slice(3));
+      if (!dec.ok) {
+        toast('That link is not a valid variant — the bench is untouched.', 'err');
+        return;
+      }
+      dec.variant.preset = false;
+      dec.variant.starred = false;
+      dec.variant.name = dec.variant.name || 'Shared variant';
+      currentId = null;
+      adoptConfig(dec.variant, 'Opened the shared composition "' + dec.variant.name + '".');
     });
 
     /* library persistence errors surface honestly */
@@ -1407,7 +1463,7 @@
 
     var next = {
       version: 1,
-      name: current.name,
+      name: 'Randomised',
       mode: current.mode,
       rings: {
         count: count, segments: segments, pattern: pattern,
@@ -1498,6 +1554,8 @@
 
     mainOrb.start();
     phoneOrb.start();
+    buildStateStrip();
+    stripOrbs.forEach(function (o) { o.start(); });
 
     brandOrb = new Orb($('brandOrb'), { scale: 0.16, simple: true });
     brandOrb.setConfig(Config.houseDefault());

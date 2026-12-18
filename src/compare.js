@@ -2,6 +2,8 @@
 (function (global) {
   'use strict';
 
+  function $$(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+
   function Compare(lib, hooks) {
     this.lib = lib;
     this.hooks = hooks || {};
@@ -40,6 +42,40 @@
     }
     this.refreshSelects();
     this.render();
+  };
+
+  /* the shared bar drives both orbs while synced; once unsynced, each side
+     picks its own state from its own select */
+  Compare.prototype.setSync = function (on) {
+    this.sync = !!on;
+    if (this.sync) {
+      this.states.a = this.state;
+      this.states.b = this.state;
+    } else {
+      /* start each side from the state they last shared */
+      this.states.a = this.state;
+      this.states.b = this.state;
+    }
+    this.render();
+  };
+
+  Compare.prototype.setStateFor = function (slot, state) {
+    if (this.sync) return;
+    this.states[slot] = state;
+    this.render();
+  };
+
+  Compare.prototype.refreshStateSelects = function () {
+    var keys = Config.STATE_KEYS;
+    var self = this;
+    ['a', 'b'].forEach(function (k) {
+      var sel = document.getElementById('cmpState' + k.toUpperCase());
+      if (!sel) return;
+      sel.innerHTML = keys.map(function (s) {
+        return '<option value="' + s + '"' + (self.states[k] === s ? ' selected' : '') + '>' +
+          Config.STATE_NAMES[s] + '</option>';
+      }).join('');
+    });
   };
 
   Compare.prototype.refreshSelects = function () {
@@ -156,6 +192,20 @@
           v.preset ? pill('house preset') : pill('yours')
         ].join('');
       }
+    });
+
+    /* the state controls follow the sync toggle */
+    var sharedSeg = document.getElementById('cmpStateSeg');
+    if (sharedSeg) sharedSeg.classList.toggle('is-locked', !this.sync);
+    $$('#cmpStateSeg button').forEach(function (b) {
+      b.disabled = !self.sync;
+      b.classList.toggle('is-active', self.sync && b.dataset.state === self.state);
+    });
+    ['a', 'b'].forEach(function (k) {
+      var sel = document.getElementById('cmpState' + k.toUpperCase());
+      if (!sel) return;
+      sel.disabled = self.sync;
+      if (sel.value !== self.states[k]) sel.value = self.states[k];
     });
 
     this.updateVerdict();

@@ -97,13 +97,14 @@
     return OrbStill(variant, state, size, size);
   }
 
-  function downloadStills(variants, states, onProgress) {
+  function downloadStills(variants, states, onProgress, size) {
+    var px = size || 1280;
     var i = 0;
     function next() {
       if (i >= variants.length) { onProgress && onProgress(null, true); return; }
       var v = variants[i];
       var st = states[i % states.length];
-      var cv = stillCanvas(v, st, 1280);
+      var cv = stillCanvas(v, st, px);
       canvasToBlob(cv, function (blob) {
         if (!blob) {
           onProgress && onProgress(v, false, i, 'encode-failed');
