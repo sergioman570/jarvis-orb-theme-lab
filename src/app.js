@@ -754,10 +754,24 @@
     return b;
   }
 
-  /* only animate minis that are on screen */
+  /* only animate minis that are on screen; on a slow machine they all become
+     stills and every card says so */
+  function markCardLive(card, live) {
+    var tag = card.querySelector('.card-state');
+    if (!tag) return;
+    tag.textContent = (card._orb ? card._orb.state : 'idle') + (live ? ' · live' : ' · still');
+  }
+
   function observeCards() {
+    var slow = document.documentElement.getAttribute('data-perf') === 'low';
+    if (slow) {
+      cardOrbs.forEach(function (o) { o.stop(); o.draw(); });
+      $$('#libGrid .card').forEach(function (c) { markCardLive(c, false); });
+      return;
+    }
     if (!('IntersectionObserver' in window)) {
       cardOrbs.forEach(function (o) { o.start(); });
+      $$('#libGrid .card').forEach(function (c) { markCardLive(c, true); });
       return;
     }
     cardObserver = new IntersectionObserver(function (entries) {
@@ -766,6 +780,7 @@
         var orb = card._orb;
         if (!orb) return;
         if (entry.isIntersecting) orb.start(); else orb.stop();
+        markCardLive(card, entry.isIntersecting);
       });
     }, { rootMargin: '120px' });
     $$('#libGrid .card').forEach(function (c) { cardObserver.observe(c); });
@@ -1419,6 +1434,29 @@
       pre.scrollTop = 0;
     });
     $('dlStills').addEventListener('click', doExportStills);
+    $('dlLoop').addEventListener('click', function () {
+      if (!Exporter.canRecord()) {
+        toast('This browser cannot record canvas video — use Export stills instead.', 'err');
+        return;
+      }
+      if (busy) { toast('A still export is already running.', 'err'); return; }
+      busy = true;
+      toast('Recording 4 seconds of "' + ($('stageName').textContent || 'this variant') + '"…');
+      var ok = Exporter.recordLoop(current, state, 4, 720, function (blob) {
+        busy = false;
+        if (!blob || !blob.size) { toast('The recording came back empty — try once more.', 'err'); return; }
+        Exporter.download(blob, 'orb-' + Exporter.slug(current.name) + '-' + state + '-loop.webm');
+        toast('Loop exported — orb-' + Exporter.slug(current.name) + '-' + state + '-loop.webm.');
+      });
+      if (!ok) { busy = false; toast('This browser cannot record canvas video.', 'err'); }
+    });
+    $('dlSheet').addEventListener('click', function () {
+      var sel = packSelection();
+      if (!sel.length) { toast('Nothing to plate — the library is empty.', 'err'); return; }
+      var states = sel.map(function (v) { return v.savedState || 'idle'; });
+      Exporter.downloadSheet(sel, states);
+      toast('Contact sheet made — ' + sel.length + ' variant' + (sel.length === 1 ? '' : 's') + ' in jarvis-orb-stills.png.');
+    });
 
     /* import */
     var drop = $('dropZone');
@@ -1689,6 +1727,8 @@
       if (OrbClock.cost() > 26) {
         perfChecked = true;
         document.documentElement.setAttribute('data-perf', 'low');
+        if (view === 'library') { cardOrbs.forEach(function (o) { o.stop(); o.draw(); }); observeCards(); }
+        toast('Slow frames — the library switched to still miniatures.');
       }
     }, 2500);
 

@@ -60,6 +60,9 @@
     var a = document.createElement('a');
     a.href = url;
     a.download = filename;
+    /* a browser that ignores `download` opens a tab instead — with target set
+       that tab is separate and the lab keeps running */
+    a.target = '_blank';
     a.rel = 'noopener';
     a.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
     document.body.appendChild(a);
@@ -120,6 +123,121 @@
     next();
   }
 
+  /* ── contact sheet — every variant on one plate ─────────────── */
+  function contactSheet(variants, states, cell) {
+    cell = cell || 300;
+    var cols = Math.min(4, Math.max(1, variants.length));
+    var rows = Math.ceil(variants.length / cols);
+    var pad = 18, label = 26;
+    var cv = document.createElement('canvas');
+    cv.width = cols * cell + pad * (cols + 1);
+    cv.height = rows * (cell + label) + pad * (rows + 1);
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#081120';
+    ctx.fillRect(0, 0, cv.width, cv.height);
+
+    variants.forEach(function (v, i) {
+      var cx = i % cols, cy = Math.floor(i / cols);
+      var x = pad + cx * (cell + pad);
+      var y = pad + cy * (cell + label + pad);
+      var still = stillCanvas(v, states[i % states.length], cell);
+      ctx.drawImage(still, x, y);
+      ctx.strokeStyle = v.mode === 'evil' ? 'rgba(255,59,47,0.55)' : 'rgba(0,207,255,0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+      ctx.fillStyle = '#EAF4FF';
+      ctx.font = '10px ui-monospace, Menlo, monospace';
+      ctx.fillText(String(v.name).slice(0, Math.floor(cell / 7)), x + 2, y + cell + 16);
+    });
+    return cv;
+  }
+
+  function downloadSheet(variants, states) {
+    var cv = contactSheet(variants, states, 300);
+    canvasToBlob(cv, function (blob) {
+      download(blob, 'jarvis-orb-stills.png');
+    });
+    return cv;
+  }
+
+  /* ── animated loop — a few seconds of the orb, as WebM ─────────
+     Uses canvas.captureStream + MediaRecorder. Where the browser has no
+     MediaRecorder the caller gets null and says so honestly. */
+  function canRecord() {
+    return typeof MediaRecorder !== 'undefined' &&
+      typeof HTMLCanvasElement !== 'undefined' &&
+      !!HTMLCanvasElement.prototype.captureStream;
+  }
+
+  function pickVideoType() {
+    var types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    for (var i = 0; i < types.length; i++) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) return types[i];
+    }
+    return '';
+  }
+
+  function recordLoop(variant, state, seconds, px, onDone) {
+    if (!canRecord()) return false;
+    seconds = seconds || 4;
+    px = px || 720;
+
+    var out = document.createElement('canvas');
+    out.width = px; out.height = px;
+    var octx = out.getContext('2d');
+
+    var work = document.createElement('canvas');
+    work.width = px; work.height = px;
+    var orb = new Orb(work, { scale: px / 900, bottomPad: px * 0.06, topPad: px * 0.05 });
+    orb.w = px; orb.h = px; orb.dpr = 1;
+    orb.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    orb.config = variant; orb.mode = variant.mode; orb.state = state;
+    orb.spins = [0.7, 1.8, 2.9, 0.4];
+    orb._reindex();
+
+    var pal = Palette.get(variant.mode);
+    var bg = document.createElement('canvas');
+    bg.width = px; bg.height = px;
+    var bctx = bg.getContext('2d');
+    bctx.fillStyle = variant.mode === 'evil' ? '#050506' : '#0A1628';
+    bctx.fillRect(0, 0, px, px);
+    var g = bctx.createRadialGradient(px * 0.5, px * 0.52, 0, px * 0.5, px * 0.52, px * 0.68);
+    g.addColorStop(0, 'rgba(' + pal.rgb + ',0.10)');
+    g.addColorStop(0.52, 'rgba(' + pal.rgb + ',0.028)');
+    g.addColorStop(1, 'rgba(' + pal.rgb + ',0)');
+    bctx.fillStyle = g;
+    bctx.fillRect(0, 0, px, px);
+
+    var stream = out.captureStream(60);
+    var type = pickVideoType();
+    var rec;
+    try {
+      rec = type ? new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 })
+        : new MediaRecorder(stream);
+    } catch (e) { return false; }
+
+    var chunks = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function () {
+      onDone(new Blob(chunks, { type: 'video/webm' }));
+    };
+
+    var t0 = 0;
+    function frame(now) {
+      if (!t0) t0 = now;
+      var t = (now - t0) / 1000;
+      orb.render(t, 0.016);
+      octx.drawImage(bg, 0, 0);
+      octx.drawImage(work, 0, 0);
+      if (t < seconds) requestAnimationFrame(frame);
+      else if (rec.state !== 'inactive') rec.stop();
+    }
+
+    rec.start();
+    requestAnimationFrame(frame);
+    return true;
+  }
+
   /* ── import ─────────────────────────────────────────────────── */
   function parsePack(text) {
     var data;
@@ -172,6 +290,10 @@
     stills: downloadStills,
     stillCanvas: stillCanvas,
     parsePack: parsePack,
+    contactSheet: contactSheet,
+    downloadSheet: downloadSheet,
+    recordLoop: recordLoop,
+    canRecord: canRecord,
     slug: slug,
     download: download
   };
