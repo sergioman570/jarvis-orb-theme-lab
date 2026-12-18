@@ -338,7 +338,9 @@
       $$('button', seg).forEach(function (b) {
         var bv = b.dataset.val;
         var cmpVal = seg.dataset.kind === 'int' ? String(parseInt(bv, 10)) : bv;
-        b.classList.toggle('is-active', String(val) === cmpVal);
+        var on = String(val) === cmpVal;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
     });
 
@@ -449,7 +451,9 @@
       var val = getPath(current, path);
       $$('button', seg).forEach(function (b) {
         var bv = seg.dataset.kind === 'int' ? String(parseInt(b.dataset.val, 10)) : b.dataset.val;
-        b.classList.toggle('is-active', String(val) === bv);
+        var on = String(val) === bv;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
     });
     $$('select[data-bind="' + path + '"]').forEach(function (sel) { sel.value = getPath(current, path); });
@@ -529,6 +533,18 @@
     var savedCount = lib.saved().length;
     var q = searchQuery.trim().toLowerCase();
 
+    /* the visible list is decided once, first: the hints and the grid read it */
+    var list = items.filter(function (v) {
+      if (filter === 'starred') return v.starred;
+      if (filter === 'normal') return v.mode !== 'evil';
+      if (filter === 'evil') return v.mode === 'evil';
+      return true;
+    });
+    if (q) {
+      list = list.filter(function (v) { return v.name.toLowerCase().indexOf(q) >= 0; });
+    }
+    list = sortVariants(list, sortMode);
+
     renderLibBadge();
     $('cAll').textContent = String(items.length);
     $('cStar').textContent = String(starredCount);
@@ -550,21 +566,6 @@
     cardOrbs.forEach(function (o) { o.destroy(); });
     cardOrbs = [];
     if (cardObserver) { cardObserver.disconnect(); cardObserver = null; }
-
-    var list = items.filter(function (v) {
-      if (filter === 'starred') return v.starred;
-      if (filter === 'normal') return v.mode !== 'evil';
-      if (filter === 'evil') return v.mode === 'evil';
-      return true;
-    });
-
-    if (q) {
-      list = list.filter(function (v) {
-        return v.name.toLowerCase().indexOf(q) >= 0;
-      });
-    }
-
-    list = sortVariants(list, sortMode);
 
     grid.innerHTML = '';
     $('libEmpty').hidden = items.length > 0;
@@ -898,9 +899,14 @@
     var host = $('exportList');
     if (!host) return;
 
-    $('scopeLabel').textContent = scopeAll ? 'Every variant' : 'Starred only';
+    $('scopeLabel').textContent = scopeAll ? 'Whole library' : 'Starred only';
     $('scopeSwitch').classList.toggle('is-on', scopeAll);
     $('scopeSwitch').setAttribute('aria-checked', scopeAll ? 'true' : 'false');
+    $('scopeSwitch').title = scopeAll
+      ? 'Shipping every variant in the library — flip for starred only'
+      : 'Shipping starred variants only — flip for the whole library';
+    $('scopeSwitch').setAttribute('aria-label',
+      'Ship the whole library instead of starred variants only');
 
     if (scopeAll) {
       $('scopeNote').textContent = 'Shipping all ' + sel.length + ' variants in the library (' + starred.length + ' starred).';
@@ -1768,7 +1774,14 @@
       }
     } else {
       var draft = readDraft();
-      if (draft) { current = draft; resumed = 'Resumed your last composition.'; }
+      if (draft) {
+        current = draft;
+        /* a resumed draft that is not the locked kit is marked as edited */
+        dirty = JSON.stringify(Config.toPackRecord(draft)) !==
+          JSON.stringify(Config.toPackRecord(Config.houseDefault()));
+        resumed = dirty ? 'Resumed your last composition — it differs from the house default.'
+                        : 'Resumed your last composition.';
+      }
     }
 
     /* honour the system's reduced-motion wish on first run */

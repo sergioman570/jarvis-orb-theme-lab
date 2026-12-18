@@ -118,6 +118,14 @@ Everything else matches the specified shape exactly. The lab's own bookkeeping (
 
 Import validates every field against these ranges. A malformed file is rejected whole, with every problem listed — never a silent half-load.
 
+## What the lab does
+
+- **The Stage** — the orb is alive the moment the page opens, in all five motion states and both lighting modes. The state strip under it shows the same variant in all five states at once. **PHONE** toggles the phone-frame preview (hidden by default below 640px, where the stage already is the phone view). The scene pills switch between nine background families.
+- **The Parts Bench** — rings (1–4, 6–96 segments, seven arc patterns, per-ring speed and direction), nine core styles, glow, scene, motion character, reduced motion, per-state energy and mode. Every group has its own reset. **UNDO** (⌘Z) walks back, and the bench draft resumes on reload.
+- **The Variant Library** — 30 house presets and everything you save, each a live miniature, with search, sort, filter, star, rename, duplicate, delete.
+- **Compare** — two live orbs side by side under a shared state and scene, or, with state sync off, a state of its own per side. **PICK A PAIR** chooses for you.
+- **Export** — theme pack JSON (with a preview you can read before downloading, and a copy button per variant), a still PNG per variant or one contact sheet, and a 4-second WebM loop where the browser can record canvas video. Import validates every field and rejects a bad file whole.
+
 ## Keyboard
 
 | Key | Action |

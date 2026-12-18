@@ -877,7 +877,8 @@ select.sel:invalid, select.sel option[value=""] { color: var(--text); }
 }
 @media (max-width: 960px) {
   .lab-grid { grid-template-columns: 1fr; max-height: none; }
-  .bench { position: static; max-height: none; }
+  .bench { position: static; max-height: none; height: auto; }
+  .bench-scroll { max-height: none; overflow-y: visible; padding-bottom: 8px; }
   .bench-scroll { padding-bottom: 8px; }
   .bench::after { display: none; }
   .stage-row { flex-direction: column; }
